@@ -1,5 +1,5 @@
 const express = require('express');
-const { GoogleGenAI } = require('@google/genai');
+const Groq = require('groq-sdk');
 const {
   createTask,
   deleteTask,
@@ -11,11 +11,10 @@ const {
   retainMemory,
 } = require('../services/hindsightService');
 
-const router = express.Router();
-
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
+const DEFAULT_PRIMARY_MODEL = 'openai/gpt-oss-120b';
+const DEFAULT_FALLBACK_MODEL = 'qwen/qwen3-32b';
 const MAX_TOOL_ROUNDS = 5;
-const PLACEHOLDER_KEY = 'your_gemini_api_key_here';
+const PLACEHOLDER_KEY = 'your_groq_api_key_here';
 
 const MEMORY_SIGNAL_PATTERNS = [
   /\b(prefer|preference|usually|always|never|tend to|habit|routine)\b/i,
@@ -29,90 +28,96 @@ const MEMORY_SIGNAL_PATTERNS = [
 const TASK_TOOLS = [
   {
     type: 'function',
-    name: 'createTask',
-    description:
-      'Create a new task in the user SQLite task list. Only call when you have at least a clear task title.',
-    parameters: {
-      type: 'object',
-      properties: {
-        title: {
-          type: 'string',
-          description: 'Concise, actionable task title.',
+    function: {
+      name: 'createTask',
+      description:
+        'Create a new task in the user SQLite task list. Only call when you have at least a clear task title.',
+      parameters: {
+        type: 'object',
+        properties: {
+          title: {
+            type: 'string',
+            description: 'Concise, actionable task title.',
+          },
+          description: {
+            type: 'string',
+            description: 'Optional notes, time estimate, or sub-steps.',
+          },
+          due_date: {
+            type: 'string',
+            description: 'Optional due date in YYYY-MM-DD format.',
+          },
+          priority: {
+            type: 'string',
+            enum: ['low', 'medium', 'high'],
+            description: 'Task priority level.',
+          },
         },
-        description: {
-          type: 'string',
-          description: 'Optional notes, time estimate, or sub-steps.',
-        },
-        due_date: {
-          type: 'string',
-          description: 'Optional due date in YYYY-MM-DD format.',
-        },
-        priority: {
-          type: 'string',
-          enum: ['low', 'medium', 'high'],
-          description: 'Task priority level.',
-        },
+        required: ['title'],
       },
-      required: ['title'],
     },
   },
   {
     type: 'function',
-    name: 'updateTask',
-    description:
-      'Update an existing task by its numeric ID (e.g., mark completed/pending, change due_date, priority, title, or description).',
-    parameters: {
-      type: 'object',
-      properties: {
-        id: {
-          type: 'integer',
-          description: 'The numeric ID of the existing task to update.',
+    function: {
+      name: 'updateTask',
+      description:
+        'Update an existing task by its numeric ID (e.g., mark completed/pending, change due_date, priority, title, or description).',
+      parameters: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'integer',
+            description: 'The numeric ID of the existing task to update.',
+          },
+          title: {
+            type: 'string',
+            description: 'Updated task title.',
+          },
+          description: {
+            type: 'string',
+            description: 'Updated task description or notes.',
+          },
+          due_date: {
+            type: ['string', 'null'],
+            description: 'Updated due date (YYYY-MM-DD) or null to clear.',
+          },
+          priority: {
+            type: 'string',
+            enum: ['low', 'medium', 'high'],
+            description: 'Updated priority.',
+          },
+          status: {
+            type: 'string',
+            enum: ['pending', 'completed'],
+            description: 'Updated completion status.',
+          },
         },
-        title: {
-          type: 'string',
-          description: 'Updated task title.',
-        },
-        description: {
-          type: 'string',
-          description: 'Updated task description or notes.',
-        },
-        due_date: {
-          type: ['string', 'null'],
-          description: 'Updated due date (YYYY-MM-DD) or null to clear.',
-        },
-        priority: {
-          type: 'string',
-          enum: ['low', 'medium', 'high'],
-          description: 'Updated priority.',
-        },
-        status: {
-          type: 'string',
-          enum: ['pending', 'completed'],
-          description: 'Updated completion status.',
-        },
+        required: ['id'],
       },
-      required: ['id'],
     },
   },
   {
     type: 'function',
-    name: 'deleteTask',
-    description:
-      'Delete an existing task by its numeric ID. IMPORTANT: Never call this without asking the user to confirm first and receiving their explicit confirmation.',
-    parameters: {
-      type: 'object',
-      properties: {
-        id: {
-          type: 'integer',
-          description: 'The numeric ID of the task to delete.',
+    function: {
+      name: 'deleteTask',
+      description:
+        'Delete an existing task by its numeric ID. IMPORTANT: Never call this without asking the user to confirm first and receiving their explicit confirmation.',
+      parameters: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'integer',
+            description: 'The numeric ID of the task to delete.',
+          },
+          confirmed: {
+            type: 'boolean',
+            description:
+              'Must be true only after the user has explicitly confirmed deleting this specific task.',
+          },
         },
-        confirmed: {
-          type: 'boolean',
-          description:
-            'Must be true only after the user has explicitly confirmed deleting this specific task.',
-        },
+        required: ['id', 'confirmed'],
       },
-      required: ['id', 'confirmed'],
     },
   },
 ];
@@ -167,8 +172,13 @@ function buildSystemInstruction(tasks, recalledMemories = []) {
   ].join('\n');
 }
 
-function buildConversationSteps(history, message) {
-  const steps = [];
+function buildMessages(history, message, tasks, recalledMemories) {
+  const messages = [
+    {
+      role: 'system',
+      content: buildSystemInstruction(tasks, recalledMemories),
+    },
+  ];
 
   if (Array.isArray(history)) {
     for (const entry of history.slice(-20)) {
@@ -185,193 +195,395 @@ function buildConversationSteps(history, message) {
         continue;
       }
       if (entry.role === 'user') {
-        steps.push({
-          type: 'user_input',
-          content: [{ type: 'text', text }],
-        });
+        messages.push({ role: 'user', content: text });
       } else if (entry.role === 'assistant' || entry.role === 'model') {
-        steps.push({
-          type: 'model_output',
-          content: [{ type: 'text', text }],
-        });
+        messages.push({ role: 'assistant', content: text });
       }
     }
   }
 
-  steps.push({
-    type: 'user_input',
-    content: [{ type: 'text', text: message }],
-  });
-
-  return steps;
+  messages.push({ role: 'user', content: message });
+  return messages;
 }
 
-function executeToolCall(name, args = {}) {
+function parseToolArguments(rawArguments) {
+  if (rawArguments && typeof rawArguments === 'object' && !Array.isArray(rawArguments)) {
+    return { ok: true, args: rawArguments };
+  }
+  if (typeof rawArguments !== 'string') {
+    return {
+      ok: false,
+      error: 'Tool arguments must be a JSON object string.',
+    };
+  }
+  const trimmed = rawArguments.trim();
+  if (!trimmed) {
+    return { ok: true, args: {} };
+  }
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {
+        ok: false,
+        error: 'Tool arguments must decode to a JSON object.',
+      };
+    }
+    return { ok: true, args: parsed };
+  } catch (err) {
+    return {
+      ok: false,
+      error: `Malformed JSON tool arguments: ${err.message}`,
+    };
+  }
+}
+
+const defaultTaskStore = {
+  listTasks,
+  createTask,
+  updateTask,
+  deleteTask,
+};
+
+function executeToolCall(name, rawArguments, taskStore = defaultTaskStore) {
+  const parsed = parseToolArguments(rawArguments);
+  if (!parsed.ok) {
+    return {
+      ok: false,
+      mutated: false,
+      result: {
+        ok: false,
+        error: parsed.error,
+        hint: 'Retry with a valid JSON object matching the tool parameter schema.',
+      },
+    };
+  }
+
+  const args = parsed.args;
+
   try {
     if (name === 'createTask') {
-      const task = createTask(args);
+      if (typeof args.title !== 'string' || args.title.trim().length === 0) {
+        return {
+          ok: false,
+          mutated: false,
+          result: {
+            ok: false,
+            error: 'title is required and must be a non-empty string.',
+            hint: 'Provide a non-empty title or ask the user what the task should be named.',
+          },
+        };
+      }
+      const task = taskStore.createTask(args);
       return {
         ok: true,
         mutated: true,
-        result: { status: 'created', task },
+        result: { ok: true, status: 'created', task },
       };
     }
 
     if (name === 'updateTask') {
+      if (args.id === undefined || args.id === null) {
+        return {
+          ok: false,
+          mutated: false,
+          result: {
+            ok: false,
+            error: 'id is required to update a task.',
+            hint: 'Use the numeric id from the current tasks list.',
+          },
+        };
+      }
       const { id, ...updates } = args;
-      const task = updateTask(id, updates);
+      const task = taskStore.updateTask(id, updates);
       return {
         ok: true,
         mutated: true,
-        result: { status: 'updated', task },
+        result: { ok: true, status: 'updated', task },
       };
     }
 
     if (name === 'deleteTask') {
+      if (args.id === undefined || args.id === null) {
+        return {
+          ok: false,
+          mutated: false,
+          result: {
+            ok: false,
+            error: 'id is required to delete a task.',
+          },
+        };
+      }
       if (args.confirmed !== true) {
         return {
           ok: false,
           mutated: false,
           result: {
+            ok: false,
             error:
-              'Confirmation required: ask the user to confirm deleting this task before calling deleteTask with confirmed=true.',
+              'Confirmation required: ask the user to confirm deleting this task (naming its title and id) before calling deleteTask with confirmed=true.',
           },
         };
       }
-      const deleted = deleteTask(args.id);
+      const deleted = taskStore.deleteTask(args.id);
       return {
         ok: true,
         mutated: true,
-        result: { status: 'deleted', ...deleted },
+        result: { ok: true, status: 'deleted', ...deleted },
       };
     }
 
     return {
       ok: false,
       mutated: false,
-      result: { error: `Unknown tool: ${name}` },
+      result: {
+        ok: false,
+        error: `Unknown tool: ${name}`,
+        hint: 'Available tools are createTask, updateTask, and deleteTask.',
+      },
     };
   } catch (err) {
     return {
       ok: false,
       mutated: false,
-      result: { error: err.message || 'Tool execution failed.' },
+      result: {
+        ok: false,
+        error: err.message || 'Tool execution failed.',
+        hint: 'Check the argument values and task ID against the current task list.',
+      },
     };
   }
 }
 
-function extractReplyText(interaction) {
-  if (typeof interaction?.output_text === 'string' && interaction.output_text.trim()) {
-    return interaction.output_text.trim();
-  }
-  const parts = [];
-  for (const step of interaction?.steps || []) {
-    if (step.type === 'model_output' && Array.isArray(step.content)) {
-      for (const item of step.content) {
-        if (item?.type === 'text' && typeof item.text === 'string') {
-          parts.push(item.text);
-        }
-      }
-    }
-  }
-  return parts.join('\n').trim();
+function isAuthError(err) {
+  return err?.status === 401 || err?.status === 403;
 }
 
-router.post('/', async (req, res, next) => {
+function isRecoverableGroqError(err) {
+  if (!err || isAuthError(err)) {
+    return false;
+  }
+  const code = err?.error?.code || err?.code || '';
+  const msg = err?.message || '';
+  if (code === 'tool_use_failed' || /tool_use_failed/i.test(msg)) {
+    return true;
+  }
+  const status = err?.status;
+  return status === 400 || status === 429 || (typeof status === 'number' && status >= 500);
+}
+
+function stripThinkTags(text) {
+  if (typeof text !== 'string') {
+    return '';
+  }
+  return text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+}
+
+async function createCompletionWithRecovery(
+  groq,
+  { messages, model, fallbackModel, useTools = true },
+) {
+  const buildParams = (targetModel, includeTools) => ({
+    model: targetModel,
+    messages,
+    ...(includeTools ? { tools: TASK_TOOLS, tool_choice: 'auto' } : {}),
+  });
+
   try {
-    const body = req.body && typeof req.body === 'object' ? req.body : {};
-    const message = typeof body.message === 'string' ? body.message.trim() : '';
-
-    if (!message) {
-      return res.status(400).json({ error: 'message is required.' });
+    const completion = await groq.chat.completions.create(
+      buildParams(model, useTools),
+    );
+    return { completion, activeModel: model, toolsDisabled: !useTools };
+  } catch (primaryErr) {
+    if (!isRecoverableGroqError(primaryErr)) {
+      throw primaryErr;
     }
 
-    const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-    if (!apiKey || apiKey === PLACEHOLDER_KEY) {
-      return res.status(503).json({
-        error:
-          'GEMINI_API_KEY is not configured in backend/.env. Paste your Gemini API key into backend/.env and restart the backend.',
-      });
+    console.warn(
+      `Groq completion failed on ${model} (${primaryErr?.error?.code || primaryErr?.status || primaryErr.message}); attempting fallback.`,
+    );
+
+    if (useTools && fallbackModel && model !== fallbackModel) {
+      try {
+        const completion = await groq.chat.completions.create(
+          buildParams(fallbackModel, true),
+        );
+        return { completion, activeModel: fallbackModel, toolsDisabled: false };
+      } catch (fallbackErr) {
+        if (!isRecoverableGroqError(fallbackErr)) {
+          throw fallbackErr;
+        }
+        console.warn(
+          `Groq tool calling fallback ${fallbackModel} also failed; falling back to plain completion without tools.`,
+        );
+      }
     }
 
-    const recallResult = await recallMemories(message);
-    const usedMemories = recallResult.memories || [];
+    const plainModel = fallbackModel || model;
+    const completion = await groq.chat.completions.create(
+      buildParams(plainModel, false),
+    );
+    return { completion, activeModel: plainModel, toolsDisabled: true };
+  }
+}
 
-    const ai = new GoogleGenAI({ apiKey });
-    const steps = buildConversationSteps(body.history, message);
-    let tasksUpdated = false;
-    let reply = '';
+function createChatRouter(deps = {}) {
+  const router = express.Router();
+  const createGroqClient =
+    deps.createGroqClient || ((apiKey) => new Groq({ apiKey }));
+  const recall = deps.recallMemories || recallMemories;
+  const retain = deps.retainMemory || retainMemory;
+  const taskStore = deps.taskStore || defaultTaskStore;
 
-    for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
-      const currentTasks = listTasks();
-      const interaction = await ai.interactions.create({
-        model: GEMINI_MODEL,
-        input: steps,
-        system_instruction: buildSystemInstruction(currentTasks, usedMemories),
-        tools: TASK_TOOLS,
-      });
+  router.post('/', async (req, res, next) => {
+    try {
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const message = typeof body.message === 'string' ? body.message.trim() : '';
 
-      const returnedSteps = Array.isArray(interaction.steps) ? interaction.steps : [];
-      steps.push(...returnedSteps);
-
-      const functionCalls = returnedSteps.filter(
-        (step) => step.type === 'function_call',
-      );
-
-      if (functionCalls.length === 0) {
-        reply = extractReplyText(interaction);
-        break;
+      if (!message) {
+        return res.status(400).json({ error: 'message is required.' });
       }
 
-      for (const call of functionCalls) {
-        const outcome = executeToolCall(call.name, call.arguments);
-        if (outcome.mutated) {
-          tasksUpdated = true;
-        }
-        steps.push({
-          type: 'function_result',
-          call_id: call.id,
-          name: call.name,
-          is_error: !outcome.ok,
-          result: JSON.stringify(outcome.result),
+      const apiKey = (process.env.GROQ_API_KEY || '').trim();
+      if (!apiKey || apiKey === PLACEHOLDER_KEY) {
+        return res.status(503).json({
+          error:
+            'GROQ_API_KEY is not configured in backend/.env. Paste your Groq API key into backend/.env and restart the backend.',
         });
       }
-    }
 
-    if (!reply) {
-      reply = tasksUpdated
-        ? 'I updated your tasks. Let me know what you would like to plan next!'
-        : 'I could not generate a response right now. Please try asking again.';
-    }
+      const primaryModel = (
+        process.env.GROQ_MODEL || DEFAULT_PRIMARY_MODEL
+      ).trim();
+      const fallbackModel = (
+        process.env.GROQ_FALLBACK_MODEL || DEFAULT_FALLBACK_MODEL
+      ).trim();
 
-    let memorySaved = false;
-    const retainableNote = extractRetainableNote(message);
-    if (retainableNote) {
-      const retainResult = await retainMemory(retainableNote, {
-        context: 'User planning preference, habit, or feedback',
-      });
-      memorySaved = Boolean(retainResult.saved);
-    }
+      const recallResult = await recall(message);
+      const usedMemories = recallResult.memories || [];
 
-    const payload = {
-      reply,
-      tasksUpdated,
-      usedMemories,
-      memorySaved,
-    };
-    if (tasksUpdated) {
-      payload.tasks = listTasks();
-    }
+      const groq = createGroqClient(apiKey);
+      const messages = buildMessages(
+        body.history,
+        message,
+        taskStore.listTasks(),
+        usedMemories,
+      );
 
-    return res.json(payload);
-  } catch (err) {
-    if (err?.status === 401 || err?.status === 403) {
-      return res.status(502).json({
-        error: 'Gemini API authentication failed. Please verify GEMINI_API_KEY in backend/.env.',
-      });
-    }
-    return next(err);
-  }
-});
+      let activeModel = primaryModel;
+      let useTools = true;
+      let tasksUpdated = false;
+      let reply = '';
 
-module.exports = router;
+      for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+        messages[0].content = buildSystemInstruction(
+          taskStore.listTasks(),
+          usedMemories,
+        );
+
+        const recovery = await createCompletionWithRecovery(groq, {
+          messages,
+          model: activeModel,
+          fallbackModel,
+          useTools,
+        });
+
+        activeModel = recovery.activeModel;
+        if (recovery.toolsDisabled) {
+          useTools = false;
+        }
+
+        const assistantMessage = recovery.completion?.choices?.[0]?.message;
+        const toolCalls = Array.isArray(assistantMessage?.tool_calls)
+          ? assistantMessage.tool_calls
+          : [];
+
+        if (toolCalls.length === 0 || !useTools) {
+          reply = stripThinkTags(assistantMessage?.content || '');
+          break;
+        }
+
+        messages.push({
+          role: 'assistant',
+          content: assistantMessage.content || '',
+          tool_calls: toolCalls,
+        });
+
+        for (const call of toolCalls) {
+          const fnName = call?.function?.name || '';
+          const fnArgs = call?.function?.arguments;
+          const outcome = executeToolCall(fnName, fnArgs, taskStore);
+          if (outcome.mutated) {
+            tasksUpdated = true;
+          }
+          messages.push({
+            role: 'tool',
+            tool_call_id: call.id,
+            content: JSON.stringify(outcome.result),
+          });
+        }
+      }
+
+      if (!reply) {
+        try {
+          messages[0].content = buildSystemInstruction(
+            taskStore.listTasks(),
+            usedMemories,
+          );
+          const finalResp = await groq.chat.completions.create({
+            model: activeModel,
+            messages,
+          });
+          reply = stripThinkTags(finalResp?.choices?.[0]?.message?.content || '');
+        } catch (finalErr) {
+          if (isAuthError(finalErr)) {
+            throw finalErr;
+          }
+        }
+      }
+
+      if (!reply) {
+        reply = tasksUpdated
+          ? 'I updated your tasks. Let me know what you would like to plan next!'
+          : 'I could not generate a response right now. Please try asking again.';
+      }
+
+      let memorySaved = false;
+      const retainableNote = extractRetainableNote(message);
+      if (retainableNote) {
+        const retainResult = await retain(retainableNote, {
+          context: 'User planning preference, habit, or feedback',
+        });
+        memorySaved = Boolean(retainResult.saved);
+      }
+
+      const payload = {
+        reply,
+        tasksUpdated,
+        usedMemories,
+        memorySaved,
+      };
+      if (tasksUpdated) {
+        payload.tasks = taskStore.listTasks();
+      }
+
+      return res.json(payload);
+    } catch (err) {
+      if (isAuthError(err)) {
+        return res.status(502).json({
+          error:
+            'Groq API authentication failed. Please verify GROQ_API_KEY in backend/.env.',
+        });
+      }
+      return next(err);
+    }
+  });
+
+  return router;
+}
+
+const defaultRouter = createChatRouter();
+defaultRouter.createChatRouter = createChatRouter;
+defaultRouter.parseToolArguments = parseToolArguments;
+defaultRouter.executeToolCall = executeToolCall;
+
+module.exports = defaultRouter;
