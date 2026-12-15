@@ -1,0 +1,16 @@
+# Environment variables
+.env
+backend/.env
+frontend/.env
+frontend/.env.local
+
+# Dependencies
+node_modules/
+
+# SQLite database files
+backend/lifepilot.db
+backend/lifepilot.db-wal
+backend/lifepilot.db-shm
+
+# Build artifacts
+frontend/dist/
