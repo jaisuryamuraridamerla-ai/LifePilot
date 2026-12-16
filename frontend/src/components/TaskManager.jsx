@@ -16,7 +16,6 @@ const FILTERS = [
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
   month: 'short',
   day: 'numeric',
-  year: 'numeric',
 });
 
 function formatDueDate(dueDate) {
@@ -174,34 +173,36 @@ function TaskManager({
 
       <div className="panel-header">
         <div className="panel-heading-group">
-          <span className="panel-icon panel-icon--cyan" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none">
-              <rect
-                x="4"
-                y="4"
-                width="16"
-                height="16"
-                rx="4"
-                stroke="currentColor"
-                strokeWidth="1.7"
-              />
-              <path
-                d="M8.5 12.2L10.8 14.5L15.8 9.5"
-                stroke="currentColor"
-                strokeWidth="1.9"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </span>
-          <div>
-            <h2 id={headingId} className="panel-title">
-              Task Manager
-            </h2>
-            <p className="panel-subtitle">
-              {pendingCount} pending · {completedCount} completed
-            </p>
-          </div>
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            className="panel-heading-icon"
+            aria-hidden="true"
+          >
+            <rect
+              x="4"
+              y="4"
+              width="16"
+              height="16"
+              rx="3.5"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M8.5 12L10.75 14.25L15.5 9.5"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          <h2 id={headingId} className="panel-title">
+            Task Manager
+          </h2>
         </div>
 
         <div className="filter-group" role="group" aria-label="Filter tasks">
@@ -230,10 +231,10 @@ function TaskManager({
           Add a new task
         </h3>
 
-        <div className="form-row">
+        <div className="task-form__primary">
           <div className="field field--grow">
-            <label htmlFor={titleId} className="field-label">
-              Task title <span aria-hidden="true">*</span>
+            <label htmlFor={titleId} className="visually-hidden">
+              Task title
             </label>
             <input
               ref={titleInputRef}
@@ -241,7 +242,7 @@ function TaskManager({
               name="title"
               type="text"
               className={`text-input ${showTitleError ? 'user-invalid-fallback' : ''}`}
-              placeholder="e.g., Polish hackathon demo script"
+              placeholder="New task title…"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               onBlur={() => setTitleTouched(true)}
@@ -250,34 +251,63 @@ function TaskManager({
               aria-describedby={showTitleError ? titleErrorId : undefined}
               enterKeyHint="done"
             />
-            {showTitleError && (
-              <p id={titleErrorId} className="error-msg">
-                <span role="img" aria-label="Error">
-                  !
-                </span>{' '}
-                Enter a task title before adding.
-              </p>
-            )}
           </div>
 
-          <div className="field field--date">
-            <label htmlFor={dueDateId} className="field-label">
-              Due date
-            </label>
-            <input
-              id={dueDateId}
-              name="due_date"
-              type="date"
-              className="text-input"
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-            />
-          </div>
+          <button
+            type="submit"
+            className="primary-btn task-add-btn"
+            disabled={isSubmitting}
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M12 5V19M5 12H19"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span>{isSubmitting ? 'Adding…' : 'Add'}</span>
+          </button>
         </div>
 
-        <div className="form-row form-row--secondary">
+        {showTitleError && (
+          <p id={titleErrorId} className="error-msg">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
+              <circle
+                cx="12"
+                cy="12"
+                r="9"
+                stroke="currentColor"
+                strokeWidth="1.5"
+              />
+              <path
+                d="M12 8V12.5M12 16H12.01"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span>Enter a task title before adding.</span>
+          </p>
+        )}
+
+        <div className="task-form__meta">
           <fieldset className="priority-fieldset">
-            <legend className="field-label">Priority</legend>
+            <legend className="visually-hidden">Priority</legend>
             <div className="priority-options">
               {PRIORITIES.map((option) => (
                 <label
@@ -298,29 +328,34 @@ function TaskManager({
             </div>
           </fieldset>
 
+          <div className="field field--date">
+            <label htmlFor={dueDateId} className="visually-hidden">
+              Due date
+            </label>
+            <input
+              id={dueDateId}
+              name="due_date"
+              type="date"
+              className="text-input text-input--compact"
+              aria-label="Due date"
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+            />
+          </div>
+
           <div className="field field--grow">
-            <label htmlFor={descriptionId} className="field-label">
+            <label htmlFor={descriptionId} className="visually-hidden">
               Notes
             </label>
             <input
               id={descriptionId}
               name="description"
               type="text"
-              className="text-input"
-              placeholder="Optional context or estimate"
+              className="text-input text-input--compact"
+              placeholder="Notes (optional)"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
-          </div>
-
-          <div className="form-actions">
-            <button
-              type="submit"
-              className="primary-btn"
-              disabled={isSubmitting}
-            >
-              {isSubmitting ? 'Adding…' : '+ Add Task'}
-            </button>
           </div>
         </div>
       </form>
@@ -349,57 +384,43 @@ function TaskManager({
         )}
 
         {!loading && !loadError && filteredTasks.length === 0 && (
-          <div className="empty-state empty-state--illustrated">
-            <div className="empty-illustration" aria-hidden="true">
-              <svg viewBox="0 0 80 80" fill="none">
-                <circle
-                  cx="40"
-                  cy="40"
-                  r="30"
-                  stroke="url(#emptyGrad)"
-                  strokeWidth="1.5"
-                  strokeDasharray="4 4"
-                />
-                <rect
-                  x="24"
-                  y="25"
-                  width="32"
-                  height="30"
-                  rx="7"
-                  fill="rgba(99, 102, 241, 0.12)"
-                  stroke="rgba(129, 140, 248, 0.45)"
-                  strokeWidth="1.5"
-                />
-                <path
-                  d="M32 38L37.5 43.5L48.5 32.5"
-                  stroke="#22d3ee"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <defs>
-                  <linearGradient
-                    id="emptyGrad"
-                    x1="10"
-                    y1="10"
-                    x2="70"
-                    y2="70"
-                  >
-                    <stop stopColor="#6366f1" />
-                    <stop offset="1" stopColor="#06b6d4" />
-                  </linearGradient>
-                </defs>
-              </svg>
-            </div>
+          <div className="empty-state">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              className="empty-state__icon"
+              aria-hidden="true"
+            >
+              <rect
+                x="4"
+                y="4"
+                width="16"
+                height="16"
+                rx="3.5"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M8.5 12L10.75 14.25L15.5 9.5"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
             <p className="empty-state__title">
               {tasks.length === 0
-                ? 'Your focus queue is clear'
+                ? 'No active tasks'
                 : `No ${filter} tasks`}
             </p>
             <p className="empty-state__desc">
               {tasks.length === 0
-                ? 'Add a task above or ask LifePilot in AI Chat to plan your schedule.'
-                : 'Switch filters above or add a new task to get moving.'}
+                ? 'Create a task above or ask LifePilot to build your plan.'
+                : 'Switch filters or add a new task above.'}
             </p>
           </div>
         )}
@@ -443,23 +464,18 @@ function TaskManager({
                         >
                           {task.priority}
                         </span>
-                        <span
-                          className={`state-tag ${isCompleted ? 'state-tag--done' : 'state-tag--pending'}`}
-                        >
-                          {isCompleted ? 'Completed' : 'Pending'}
-                        </span>
                         {formattedDate && (
                           <span
                             className={`due-tag ${isOverdue ? 'due-tag--overdue' : ''}`}
                           >
-                            {isOverdue ? 'Overdue · ' : 'Due '}
+                            {isOverdue ? 'Overdue · ' : ''}
                             {formattedDate}
                           </span>
                         )}
                       </div>
                     </div>
 
-                    <footer className="task-card__actions">
+                    <div className="task-card__actions">
                       <button
                         type="button"
                         className="delete-btn"
@@ -468,22 +484,23 @@ function TaskManager({
                         onClick={() => handleDeleteTask(task)}
                       >
                         <svg
-                          viewBox="0 0 20 20"
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
                           fill="none"
-                          className="delete-btn__icon"
+                          className="ui-icon"
                           aria-hidden="true"
                         >
                           <path
-                            d="M4.5 6H15.5M8 6V4.5C8 4.22 8.22 4 8.5 4H11.5C11.78 4 12 4.22 12 4.5V6M6.5 6L7.2 15.1C7.24 15.61 7.66 16 8.17 16H11.83C12.34 16 12.76 15.61 12.8 15.1L13.5 6"
+                            d="M4 7H20M9 7V5C9 4.45 9.45 4 10 4H14C14.55 4 15 4.45 15 5V7M6 7L7 19C7.05 19.55 7.5 20 8.05 20H15.95C16.5 20 16.95 19.55 17 19L18 7"
                             stroke="currentColor"
                             strokeWidth="1.5"
                             strokeLinecap="round"
                             strokeLinejoin="round"
                           />
                         </svg>
-                        <span>Delete</span>
                       </button>
-                    </footer>
+                    </div>
                   </article>
                 </li>
               );

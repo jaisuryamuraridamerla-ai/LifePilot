@@ -1,72 +1,63 @@
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  --bg: #0b0f19;
-  --bg-elevated: #111827;
-  --surface: rgba(17, 24, 39, 0.72);
-  --surface-solid: #111827;
-  --surface-subtle: rgba(15, 23, 42, 0.65);
-  --surface-hover: rgba(30, 41, 59, 0.72);
+  /* Surface & Canvas Tokens */
+  --bg: #f8f9fa;
+  --surface: #ffffff;
+  --surface-subtle: #f9fafb;
+  --surface-muted: #f3f4f6;
+  --surface-hover: #f3f4f6;
 
-  --text: #94a3b8;
-  --text-secondary: #cbd5e1;
-  --text-strong: #f8fafc;
+  /* Typography Tokens */
+  --text-primary: #111827;
+  --text-secondary: #6b7280;
+  --text-meta: #9ca3af;
+  --icon-muted: #4b5563;
 
-  --border: rgba(255, 255, 255, 0.14);
-  --border-soft: rgba(255, 255, 255, 0.08);
-  --border-glow: rgba(99, 102, 241, 0.42);
+  /* Border & Elevation Tokens */
+  --border: #e5e7eb;
+  --border-strong: #d1d5db;
+  --shadow-card: 0 2px 10px rgba(17, 24, 39, 0.04);
+  --shadow-float: 0 4px 16px rgba(17, 24, 39, 0.06);
 
-  --indigo: #6366f1;
-  --indigo-soft: #818cf8;
-  --cyan: #06b6d4;
-  --cyan-soft: #22d3ee;
+  /* Brand & Semantic Accents */
+  --indigo: #4f46e5;
+  --indigo-hover: #4338ca;
+  --indigo-soft: #eef2ff;
+  --indigo-border: #c7d2fe;
 
-  --accent: #38bdf8;
-  --accent-hover: #22d3ee;
-  --accent-focus: #67e8f9;
-  --accent-soft: rgba(56, 189, 248, 0.14);
-  --accent-gradient: linear-gradient(135deg, #6366f1 0%, #06b6d4 100%);
-  --accent-gradient-hover: linear-gradient(135deg, #818cf8 0%, #22d3ee 100%);
+  --emerald-bg: #ecfdf5;
+  --emerald-border: #a7f3d0;
+  --emerald-text: #059669;
+  --emerald-dot: #10b981;
 
-  --ok-bg: rgba(16, 185, 129, 0.14);
-  --ok-border: rgba(52, 211, 153, 0.38);
-  --ok-text: #6ee7b7;
-  --ok-dot: #10b981;
+  --amber-bg: #fffbeb;
+  --amber-border: #fde68a;
+  --amber-text: #b45309;
+  --amber-stripe: #f59e0b;
 
-  --err-bg: rgba(239, 68, 68, 0.14);
-  --err-border: rgba(248, 113, 113, 0.38);
-  --err-text: #fca5a5;
+  --err-bg: #fef2f2;
+  --err-border: #fecaca;
+  --err-text: #dc2626;
   --err-dot: #ef4444;
 
-  --warn-bg: rgba(245, 158, 11, 0.14);
-  --warn-border: rgba(251, 191, 36, 0.36);
-  --warn-text: #fcd34d;
+  /* Scrollbar Tokens (high contrast >= 3:1) */
+  --scrollbar-thumb: #9ca3af;
+  --scrollbar-track: #f3f4f6;
 
-  --low-bg: rgba(56, 189, 248, 0.14);
-  --low-border: rgba(56, 189, 248, 0.34);
-  --low-text: #7dd3fc;
-
-  --violet-bg: rgba(139, 92, 246, 0.15);
-  --violet-border: rgba(167, 139, 250, 0.36);
-  --violet-text: #ddd6fe;
-
-  --muted-bg: rgba(255, 255, 255, 0.05);
-
-  --scrollbar-track: rgba(15, 23, 42, 0.55);
-  --scrollbar-thumb: rgba(148, 163, 184, 0.42);
-
-  --shadow-card:
-    0 20px 50px -18px rgba(0, 0, 0, 0.72),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  --shadow-glow: 0 0 32px -10px rgba(99, 102, 241, 0.35);
-
-  accent-color: var(--indigo-soft);
-  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
-  font-family:
+  /* Typography */
+  --font-sans:
     'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
     sans-serif;
+  --font-mono:
+    'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
+
+  accent-color: var(--indigo);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  font-family: var(--font-sans);
   line-height: 1.5;
-  color: var(--text-secondary);
+  color: var(--text-primary);
   background-color: var(--bg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -78,37 +69,20 @@
   box-sizing: border-box;
 }
 
+html,
 body {
   margin: 0;
-  min-block-size: 100dvh;
-  padding: 20px 20px 32px;
+  padding: 0;
   background-color: var(--bg);
-  background-image:
-    radial-gradient(
-      900px 500px at 12% -8%,
-      rgba(99, 102, 241, 0.16),
-      transparent 60%
-    ),
-    radial-gradient(
-      760px 440px at 88% -4%,
-      rgba(6, 182, 212, 0.13),
-      transparent 58%
-    ),
-    radial-gradient(
-      640px 420px at 50% 100%,
-      rgba(99, 102, 241, 0.08),
-      transparent 62%
-    );
-  background-attachment: fixed;
+  color: var(--text-primary);
 }
 
 #root {
   inline-size: 100%;
-  max-inline-size: 1460px;
-  margin-inline: auto;
+  min-block-size: 100dvh;
 }
 
 ::selection {
-  background: rgba(99, 102, 241, 0.38);
-  color: #ffffff;
+  background: rgba(79, 70, 229, 0.16);
+  color: var(--text-primary);
 }
