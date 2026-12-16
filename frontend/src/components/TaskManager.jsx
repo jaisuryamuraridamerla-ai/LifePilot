@@ -1,9 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import {
-  createTask,
-  deleteTask,
-  updateTask,
-} from '../api/tasks';
+import { createTask, deleteTask, updateTask } from '../api/tasks';
 
 const PRIORITIES = [
   { value: 'low', label: 'Low' },
@@ -156,6 +152,11 @@ function TaskManager({
 
   const pendingCount = tasks.filter((t) => t.status === 'pending').length;
   const completedCount = tasks.length - pendingCount;
+  const filterCounts = {
+    all: tasks.length,
+    pending: pendingCount,
+    completed: completedCount,
+  };
   const filteredTasks = tasks.filter((t) => {
     if (filter === 'all') {
       return true;
@@ -166,19 +167,41 @@ function TaskManager({
   const todayIso = getTodayIsoDate();
 
   return (
-    <section className="task-manager" aria-labelledby={headingId}>
+    <section className="panel task-manager" aria-labelledby={headingId}>
       <div className="visually-hidden" aria-live="polite">
         {liveStatus}
       </div>
 
       <div className="panel-header">
-        <div>
-          <h2 id={headingId} className="panel-title">
-            Smart Task Manager
-          </h2>
-          <p className="panel-subtitle">
-            {pendingCount} pending · {completedCount} completed
-          </p>
+        <div className="panel-heading-group">
+          <span className="panel-icon panel-icon--cyan" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <rect
+                x="4"
+                y="4"
+                width="16"
+                height="16"
+                rx="4"
+                stroke="currentColor"
+                strokeWidth="1.7"
+              />
+              <path
+                d="M8.5 12.2L10.8 14.5L15.8 9.5"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+          <div>
+            <h2 id={headingId} className="panel-title">
+              Task Manager
+            </h2>
+            <p className="panel-subtitle">
+              {pendingCount} pending · {completedCount} completed
+            </p>
+          </div>
         </div>
 
         <div className="filter-group" role="group" aria-label="Filter tasks">
@@ -190,7 +213,8 @@ function TaskManager({
               aria-pressed={filter === item.value}
               onClick={() => setFilter(item.value)}
             >
-              {item.label}
+              <span>{item.label}</span>
+              <span className="filter-count">{filterCounts[item.value]}</span>
             </button>
           ))}
         </div>
@@ -217,7 +241,7 @@ function TaskManager({
               name="title"
               type="text"
               className={`text-input ${showTitleError ? 'user-invalid-fallback' : ''}`}
-              placeholder="e.g., Finish hackathon demo"
+              placeholder="e.g., Polish hackathon demo script"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               onBlur={() => setTitleTouched(true)}
@@ -267,6 +291,7 @@ function TaskManager({
                     checked={priority === option.value}
                     onChange={(e) => setPriority(e.target.value)}
                   />
+                  <span className="priority-dot" aria-hidden="true" />
                   <span>{option.label}</span>
                 </label>
               ))}
@@ -275,7 +300,7 @@ function TaskManager({
 
           <div className="field field--grow">
             <label htmlFor={descriptionId} className="field-label">
-              Notes (optional)
+              Notes
             </label>
             <input
               id={descriptionId}
@@ -294,7 +319,7 @@ function TaskManager({
               className="primary-btn"
               disabled={isSubmitting}
             >
-              {isSubmitting ? 'Adding…' : 'Add Task'}
+              {isSubmitting ? 'Adding…' : '+ Add Task'}
             </button>
           </div>
         </div>
@@ -306,101 +331,166 @@ function TaskManager({
         </div>
       )}
 
-      {loading && (
-        <div className="list-state">
-          <progress aria-label="Loading tasks" className="loading-spinner" />
-          <span>Loading tasks…</span>
-        </div>
-      )}
+      <div className="task-scroll-region">
+        {loading && (
+          <div className="list-state">
+            <progress aria-label="Loading tasks" className="loading-spinner" />
+            <span>Loading tasks…</span>
+          </div>
+        )}
 
-      {!loading && loadError && (
-        <div role="alert" className="alert-banner alert-banner--with-action">
-          <span>{loadError}</span>
-          <button type="button" className="retry-btn" onClick={onRetryLoad}>
-            Retry
-          </button>
-        </div>
-      )}
+        {!loading && loadError && (
+          <div role="alert" className="alert-banner alert-banner--with-action">
+            <span>{loadError}</span>
+            <button type="button" className="retry-btn" onClick={onRetryLoad}>
+              Retry
+            </button>
+          </div>
+        )}
 
-      {!loading && !loadError && filteredTasks.length === 0 && (
-        <div className="empty-state">
-          {tasks.length === 0
-            ? 'No tasks yet. Add your first task above or ask LifePilot in AI Chat.'
-            : `No ${filter} tasks.`}
-        </div>
-      )}
+        {!loading && !loadError && filteredTasks.length === 0 && (
+          <div className="empty-state empty-state--illustrated">
+            <div className="empty-illustration" aria-hidden="true">
+              <svg viewBox="0 0 80 80" fill="none">
+                <circle
+                  cx="40"
+                  cy="40"
+                  r="30"
+                  stroke="url(#emptyGrad)"
+                  strokeWidth="1.5"
+                  strokeDasharray="4 4"
+                />
+                <rect
+                  x="24"
+                  y="25"
+                  width="32"
+                  height="30"
+                  rx="7"
+                  fill="rgba(99, 102, 241, 0.12)"
+                  stroke="rgba(129, 140, 248, 0.45)"
+                  strokeWidth="1.5"
+                />
+                <path
+                  d="M32 38L37.5 43.5L48.5 32.5"
+                  stroke="#22d3ee"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <defs>
+                  <linearGradient
+                    id="emptyGrad"
+                    x1="10"
+                    y1="10"
+                    x2="70"
+                    y2="70"
+                  >
+                    <stop stopColor="#6366f1" />
+                    <stop offset="1" stopColor="#06b6d4" />
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+            <p className="empty-state__title">
+              {tasks.length === 0
+                ? 'Your focus queue is clear'
+                : `No ${filter} tasks`}
+            </p>
+            <p className="empty-state__desc">
+              {tasks.length === 0
+                ? 'Add a task above or ask LifePilot in AI Chat to plan your schedule.'
+                : 'Switch filters above or add a new task to get moving.'}
+            </p>
+          </div>
+        )}
 
-      {!loading && !loadError && filteredTasks.length > 0 && (
-        <ul className="task-list">
-          {filteredTasks.map((task) => {
-            const isCompleted = task.status === 'completed';
-            const isBusy = busyIds.has(task.id);
-            const checkboxId = `task-toggle-${task.id}`;
-            const formattedDate = formatDueDate(task.due_date);
-            const isOverdue =
-              !isCompleted && Boolean(task.due_date && task.due_date < todayIso);
+        {!loading && !loadError && filteredTasks.length > 0 && (
+          <ul className="task-list">
+            {filteredTasks.map((task) => {
+              const isCompleted = task.status === 'completed';
+              const isBusy = busyIds.has(task.id);
+              const checkboxId = `task-toggle-${task.id}`;
+              const formattedDate = formatDueDate(task.due_date);
+              const isOverdue =
+                !isCompleted &&
+                Boolean(task.due_date && task.due_date < todayIso);
 
-            return (
-              <li key={task.id}>
-                <article
-                  className={`task-card ${isCompleted ? 'is-completed' : ''}`}
-                >
-                  <div className="task-card__main">
-                    <label htmlFor={checkboxId} className="task-check-label">
-                      <input
-                        id={checkboxId}
-                        type="checkbox"
-                        className="task-checkbox"
-                        checked={isCompleted}
-                        disabled={isBusy}
-                        onChange={() => handleToggleStatus(task)}
-                      />
-                      <span className="task-title">{task.title}</span>
-                    </label>
+              return (
+                <li key={task.id}>
+                  <article
+                    className={`task-card ${isCompleted ? 'is-completed' : ''}`}
+                  >
+                    <div className="task-card__main">
+                      <label htmlFor={checkboxId} className="task-check-label">
+                        <input
+                          id={checkboxId}
+                          type="checkbox"
+                          className="task-checkbox"
+                          checked={isCompleted}
+                          disabled={isBusy}
+                          onChange={() => handleToggleStatus(task)}
+                        />
+                        <span className="task-title">{task.title}</span>
+                      </label>
 
-                    {task.description && (
-                      <p className="task-description">{task.description}</p>
-                    )}
-
-                    <div className="task-meta">
-                      <span
-                        className={`priority-tag priority-tag--${task.priority}`}
-                      >
-                        {task.priority} priority
-                      </span>
-                      <span
-                        className={`state-tag ${isCompleted ? 'state-tag--done' : 'state-tag--pending'}`}
-                      >
-                        {isCompleted ? 'Completed' : 'Pending'}
-                      </span>
-                      {formattedDate && (
-                        <span
-                          className={`due-tag ${isOverdue ? 'due-tag--overdue' : ''}`}
-                        >
-                          {isOverdue ? 'Overdue · ' : 'Due '}
-                          {formattedDate}
-                        </span>
+                      {task.description && (
+                        <p className="task-description">{task.description}</p>
                       )}
-                    </div>
-                  </div>
 
-                  <footer className="task-card__actions">
-                    <button
-                      type="button"
-                      className="delete-btn"
-                      aria-label={`Delete task: ${task.title}`}
-                      disabled={isBusy}
-                      onClick={() => handleDeleteTask(task)}
-                    >
-                      Delete
-                    </button>
-                  </footer>
-                </article>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                      <div className="task-meta">
+                        <span
+                          className={`priority-tag priority-tag--${task.priority}`}
+                        >
+                          {task.priority}
+                        </span>
+                        <span
+                          className={`state-tag ${isCompleted ? 'state-tag--done' : 'state-tag--pending'}`}
+                        >
+                          {isCompleted ? 'Completed' : 'Pending'}
+                        </span>
+                        {formattedDate && (
+                          <span
+                            className={`due-tag ${isOverdue ? 'due-tag--overdue' : ''}`}
+                          >
+                            {isOverdue ? 'Overdue · ' : 'Due '}
+                            {formattedDate}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <footer className="task-card__actions">
+                      <button
+                        type="button"
+                        className="delete-btn"
+                        aria-label={`Delete task: ${task.title}`}
+                        disabled={isBusy}
+                        onClick={() => handleDeleteTask(task)}
+                      >
+                        <svg
+                          viewBox="0 0 20 20"
+                          fill="none"
+                          className="delete-btn__icon"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M4.5 6H15.5M8 6V4.5C8 4.22 8.22 4 8.5 4H11.5C11.78 4 12 4.22 12 4.5V6M6.5 6L7.2 15.1C7.24 15.61 7.66 16 8.17 16H11.83C12.34 16 12.76 15.61 12.8 15.1L13.5 6"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                        <span>Delete</span>
+                      </button>
+                    </footer>
+                  </article>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }

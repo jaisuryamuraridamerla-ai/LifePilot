@@ -12,9 +12,21 @@ const INITIAL_MESSAGES = [
   },
 ];
 
-const STARTER_PROMPTS = [
-  'Look at my tasks and help me plan a realistic schedule for today.',
-  'Add a high-priority task to finish my hackathon pitch deck by tomorrow.',
+const QUICK_PROMPTS = [
+  {
+    label: 'Plan my day',
+    prompt: 'Look at my tasks and help me plan a realistic schedule for today.',
+  },
+  {
+    label: 'Add a hackathon prep task',
+    prompt:
+      'Add a high-priority task to finish my hackathon pitch deck by tomorrow.',
+  },
+  {
+    label: 'What should I tackle first?',
+    prompt:
+      'Based on my pending tasks and past patterns, what should I focus on first?',
+  },
 ];
 
 function ChatPanel({ onTasksUpdated, onMemorySaved }) {
@@ -132,28 +144,47 @@ function ChatPanel({ onTasksUpdated, onMemorySaved }) {
     setLiveStatus('Conversation cleared.');
   };
 
-  const showStarterPrompts = messages.length === 1 && !isThinking;
-
   return (
-    <section className="chat-panel" aria-labelledby={headingId}>
+    <section
+      className="panel chat-panel"
+      aria-labelledby={headingId}
+    >
       <div className="visually-hidden" aria-live="polite">
         {liveStatus}
       </div>
 
       <div className="panel-header">
-        <div>
-          <h2 id={headingId} className="panel-title">
-            AI Chat
-          </h2>
-          <p className="panel-subtitle">
-            Plan realistically &amp; manage tasks with Gemini
-          </p>
+        <div className="panel-heading-group">
+          <span className="panel-icon panel-icon--indigo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 3C7.03 3 3 6.58 3 11C3 13.38 4.17 15.52 6.02 16.98L5.2 20.5L8.92 18.78C9.9 19.05 10.93 19.2 12 19.2C16.97 19.2 21 15.62 21 11.2C21 6.78 16.97 3 12 3Z"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M9 11H9.01M12 11H12.01M15 11H15.01"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+              />
+            </svg>
+          </span>
+          <div>
+            <h2 id={headingId} className="panel-title">
+              AI Chat
+            </h2>
+            <p className="panel-subtitle">
+              Adaptive planning with Gemini &amp; Hindsight
+            </p>
+          </div>
         </div>
 
         {messages.length > 1 && (
           <button
             type="button"
-            className="retry-btn"
+            className="ghost-btn"
             onClick={handleClearChat}
             disabled={isThinking}
           >
@@ -166,6 +197,7 @@ function ChatPanel({ onTasksUpdated, onMemorySaved }) {
         <ul className="chat-messages">
           {messages.map((msg) => {
             const memoryCount = msg.usedMemories?.length || 0;
+            const isUser = msg.role === 'user';
             return (
               <li
                 key={msg.id}
@@ -173,24 +205,32 @@ function ChatPanel({ onTasksUpdated, onMemorySaved }) {
               >
                 <div className="chat-bubble__meta">
                   <span className="chat-sender">
-                    {msg.role === 'user' ? 'You' : 'LifePilot'}
+                    {!isUser && (
+                      <span className="chat-sender-dot" aria-hidden="true" />
+                    )}
+                    {isUser ? 'You' : 'LifePilot'}
                   </span>
                   {msg.tasksUpdated && (
-                    <span className="chat-sync-badge">Tasks updated</span>
+                    <span className="chat-sync-badge">
+                      <span aria-hidden="true">✓</span> Tasks synced
+                    </span>
                   )}
                   {msg.memorySaved && (
                     <span className="memory-saved-badge">
-                      New experience saved to Hindsight
+                      <span aria-hidden="true">✦</span> Saved to Hindsight
                     </span>
                   )}
                 </div>
 
                 <p className="chat-bubble__text">{msg.text}</p>
 
-                {msg.role === 'assistant' && memoryCount > 0 && (
+                {!isUser && memoryCount > 0 && (
                   <details className="memory-disclosure">
                     <summary className="memory-disclosure__summary">
-                      Used {memoryCount} past{' '}
+                      <span className="memory-disclosure__spark" aria-hidden="true">
+                        ◈
+                      </span>
+                      Recalled {memoryCount} Hindsight{' '}
                       {memoryCount === 1 ? 'memory' : 'memories'}
                     </summary>
                     <ul className="memory-disclosure__list">
@@ -214,11 +254,12 @@ function ChatPanel({ onTasksUpdated, onMemorySaved }) {
 
           {isThinking && (
             <li className="chat-bubble chat-bubble--assistant chat-bubble--thinking">
-              <div className="chat-thinking">
-                <progress
-                  aria-label="LifePilot is thinking"
-                  className="loading-spinner"
-                />
+              <div className="chat-thinking" role="status">
+                <span className="typing-dots" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </span>
                 <span>LifePilot is thinking…</span>
               </div>
             </li>
@@ -227,16 +268,19 @@ function ChatPanel({ onTasksUpdated, onMemorySaved }) {
         <div ref={messagesEndRef} />
       </div>
 
-      {showStarterPrompts && (
-        <div className="starter-prompts" aria-label="Suggested prompts">
-          {STARTER_PROMPTS.map((prompt) => (
+      {!isThinking && (
+        <div className="starter-prompts" aria-label="Quick prompts">
+          {QUICK_PROMPTS.map((item) => (
             <button
-              key={prompt}
+              key={item.label}
               type="button"
               className="starter-chip"
-              onClick={() => submitMessage(prompt)}
+              onClick={() => submitMessage(item.prompt)}
             >
-              {prompt}
+              <span className="starter-chip__icon" aria-hidden="true">
+                ✦
+              </span>
+              <span>{item.label}</span>
             </button>
           ))}
         </div>
@@ -258,7 +302,7 @@ function ChatPanel({ onTasksUpdated, onMemorySaved }) {
           name="message"
           rows={2}
           className="chat-textarea"
-          placeholder="Ask LifePilot to plan your day, add a task, or adjust deadlines…"
+          placeholder="Ask LifePilot to plan your day, add a task, or adjust priorities…"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -270,7 +314,22 @@ function ChatPanel({ onTasksUpdated, onMemorySaved }) {
           className="primary-btn chat-send-btn"
           disabled={isThinking}
         >
-          {isThinking ? 'Thinking…' : 'Send'}
+          <span>{isThinking ? 'Thinking…' : 'Send'}</span>
+          {!isThinking && (
+            <svg
+              viewBox="0 0 20 20"
+              fill="none"
+              className="btn-icon"
+              aria-hidden="true"
+            >
+              <path
+                d="M3.5 10L16.5 3.5L13 16.5L10 11.5L3.5 10Z"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinejoin="round"
+              />
+            </svg>
+          )}
         </button>
       </form>
     </section>

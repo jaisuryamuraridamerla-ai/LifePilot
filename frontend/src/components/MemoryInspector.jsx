@@ -13,7 +13,11 @@ function formatMemoryDate(rawDate) {
   const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawDate.trim());
   if (dateOnly) {
     return memoryDateFormatter.format(
-      new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3])),
+      new Date(
+        Number(dateOnly[1]),
+        Number(dateOnly[2]) - 1,
+        Number(dateOnly[3]),
+      ),
     );
   }
   const parsed = new Date(rawDate);
@@ -34,42 +38,63 @@ function MemoryInspector({ data, loading, error, onRefresh }) {
   const bankId = data?.bankId || 'lifepilot-default-user';
 
   return (
-    <section className="memory-inspector" aria-labelledby={headingId}>
+    <section
+      className="panel memory-inspector"
+      aria-labelledby={headingId}
+    >
       <div className="panel-header">
-        <div>
-          <div className="memory-title-row">
-            <h2 id={headingId} className="panel-title">
-              Memory Inspector
-            </h2>
-            <span className="memory-bank-pill">Hindsight · {bankId}</span>
-            {configured && (
-              <span className="memory-count-pill">
-                {memories.length} {memories.length === 1 ? 'memory' : 'memories'}
-              </span>
-            )}
+        <div className="panel-heading-group">
+          <span className="panel-icon panel-icon--violet" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <circle
+                cx="12"
+                cy="12"
+                r="3.2"
+                stroke="currentColor"
+                strokeWidth="1.7"
+              />
+              <path
+                d="M12 3.5V6.5M12 17.5V20.5M3.5 12H6.5M17.5 12H20.5M5.99 5.99L8.11 8.11M15.89 15.89L18.01 18.01M18.01 5.99L15.89 8.11M8.11 15.89L5.99 18.01"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+              />
+            </svg>
+          </span>
+          <div>
+            <div className="memory-title-row">
+              <h2 id={headingId} className="panel-title">
+                Memory Inspector
+              </h2>
+              {configured && (
+                <span className="memory-count-pill">
+                  {memories.length}
+                </span>
+              )}
+            </div>
+            <div className="memory-subtitle-row">
+              <span className="memory-bank-pill">Hindsight · {bankId}</span>
+            </div>
           </div>
-          <p className="panel-subtitle">
-            Long-term patterns and experiences powering adaptive planning
-          </p>
         </div>
 
         <div className="memory-header-actions">
           <button
             type="button"
-            className="retry-btn"
+            className="ghost-btn"
             onClick={onRefresh}
             disabled={loading}
           >
-            {loading ? 'Refreshing…' : 'Refresh Memories'}
+            {loading ? 'Syncing…' : 'Refresh'}
           </button>
           <button
             type="button"
-            className="retry-btn"
+            className="ghost-btn memory-collapse-btn"
             aria-expanded={isOpen}
             aria-controls={bodyId}
             onClick={() => setIsOpen((prev) => !prev)}
           >
-            {isOpen ? 'Collapse' : 'Expand'}
+            {isOpen ? 'Hide' : 'Show'}
           </button>
         </div>
       </div>
@@ -110,26 +135,34 @@ function MemoryInspector({ data, loading, error, onRefresh }) {
               </div>
             )}
 
-            <div className="memory-grid">
+            <div className="memory-stack">
               <article className="reflection-card">
-                <h3 className="memory-card-heading">
-                  What LifePilot Has Learned About You
-                </h3>
+                <div className="reflection-header">
+                  <span className="reflection-badge" aria-hidden="true">
+                    ✦ Synthesis
+                  </span>
+                  <h3 className="memory-card-heading">
+                    What LifePilot Has Learned
+                  </h3>
+                </div>
                 {reflection ? (
                   <p className="reflection-text">{reflection}</p>
                 ) : (
                   <p className="reflection-empty">
-                    No synthesized patterns yet. Tell LifePilot about your work
-                    habits, focus hours, or how long tasks actually take in AI
-                    Chat.
+                    No synthesized patterns yet. Share your work habits, focus
+                    hours, or estimate feedback in AI Chat.
                   </p>
                 )}
               </article>
 
               <div className="stored-memories-card">
-                <h3 className="memory-card-heading">Stored Memories</h3>
+                <div className="stored-memories-header">
+                  <h3 className="memory-card-heading">Memory Timeline</h3>
+                  <span className="memory-timeline-hint">Long-term recall</span>
+                </div>
+
                 {memories.length === 0 ? (
-                  <div className="empty-state">
+                  <div className="empty-state empty-state--compact">
                     No memories saved yet. Share preferences or planning
                     feedback in AI Chat to retain your first memory.
                   </div>
@@ -142,21 +175,24 @@ function MemoryInspector({ data, loading, error, onRefresh }) {
                           key={memory.id || `mem-${index}`}
                           className="memory-item"
                         >
-                          <p className="memory-item__text">{memory.text}</p>
-                          <div className="memory-item__meta">
-                            <span className="memory-type-tag">
-                              {memory.type || 'experience'}
-                            </span>
-                            {memory.context && (
-                              <span className="memory-context-tag">
-                                {memory.context}
+                          <span className="memory-node" aria-hidden="true" />
+                          <div className="memory-item__card">
+                            <p className="memory-item__text">{memory.text}</p>
+                            <div className="memory-item__meta">
+                              <span className="memory-type-tag">
+                                {memory.type || 'experience'}
                               </span>
-                            )}
-                            {formattedDate && (
-                              <span className="memory-date-tag">
-                                {formattedDate}
-                              </span>
-                            )}
+                              {memory.context && (
+                                <span className="memory-context-tag">
+                                  {memory.context}
+                                </span>
+                              )}
+                              {formattedDate && (
+                                <span className="memory-date-tag">
+                                  {formattedDate}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </li>
                       );
