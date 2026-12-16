@@ -1,69 +1,69 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { sendChatMessage } from '../api/chat';
 
-const INITIAL_MESSAGES = [
+const timeFormatter = new Intl.DateTimeFormat(undefined, {
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
+function formatMessageTime(timestamp) {
+  if (!timestamp) {
+    return timeFormatter.format(new Date());
+  }
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  return timeFormatter.format(date);
+}
+
+const createInitialMessages = () => [
   {
     id: 'welcome',
     role: 'assistant',
     text: 'I am LifePilot. Share what you are working on, ask me to structure your day, or update task priorities.',
+    createdAt: Date.now(),
     tasksUpdated: false,
     usedMemories: [],
     memorySaved: false,
   },
 ];
 
-const QUICK_PROMPTS = [
-  {
-    label: 'Plan my day',
-    prompt: 'Look at my tasks and help me plan a realistic schedule for today.',
-  },
-  {
-    label: 'Review priority tasks',
-    prompt:
-      'Review my pending and high-priority tasks and suggest what I should focus on first.',
-  },
-  {
-    label: 'What do you remember about me?',
-    prompt:
-      'Based on Hindsight memories, what patterns and preferences do you remember about me?',
-  },
-];
-
-function AssistantMonogram() {
+function AssistantAvatar() {
   return (
     <span className="lp-avatar" aria-hidden="true">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
         <rect
-          x="1"
-          y="1"
-          width="22"
-          height="22"
-          rx="7"
-          fill="#FFFFFF"
-          stroke="#E5E7EB"
-          strokeWidth="1"
+          x="5.5"
+          y="5.5"
+          width="13"
+          height="13"
+          rx="2.5"
+          transform="rotate(45 12 12)"
+          stroke="#111827"
+          strokeWidth="1.6"
         />
-        <circle
-          cx="12"
-          cy="12"
-          r="9"
-          stroke="#F3F4F6"
+        <path
+          d="M14.8 9.2L12.7 12.7L9.2 14.8L11.3 11.3L14.8 9.2Z"
+          fill="#4F46E5"
+          stroke="#4F46E5"
           strokeWidth="1"
+          strokeLinejoin="round"
         />
       </svg>
-      <span className="lp-avatar__letters">LP</span>
     </span>
   );
 }
 
-function ChatPanel({ backendConnected = true, onTasksUpdated, onMemorySaved }) {
+function ChatPanel({ onTasksUpdated, onMemorySaved }) {
   const headingId = useId();
   const inputId = useId();
   const formRef = useRef(null);
   const textareaRef = useRef(null);
   const messagesEndRef = useRef(null);
 
-  const [messages, setMessages] = useState(INITIAL_MESSAGES);
+  const [messages, setMessages] = useState(createInitialMessages);
   const [draft, setDraft] = useState('');
   const [isThinking, setIsThinking] = useState(false);
   const [error, setError] = useState('');
@@ -93,6 +93,7 @@ function ChatPanel({ backendConnected = true, onTasksUpdated, onMemorySaved }) {
       id: `user-${Date.now()}`,
       role: 'user',
       text,
+      createdAt: Date.now(),
       tasksUpdated: false,
       usedMemories: [],
       memorySaved: false,
@@ -125,6 +126,7 @@ function ChatPanel({ backendConnected = true, onTasksUpdated, onMemorySaved }) {
         id: `assistant-${Date.now()}`,
         role: 'assistant',
         text: data.reply || 'Done.',
+        createdAt: Date.now(),
         tasksUpdated: Boolean(data.tasksUpdated),
         usedMemories,
         memorySaved,
@@ -166,47 +168,51 @@ function ChatPanel({ backendConnected = true, onTasksUpdated, onMemorySaved }) {
   };
 
   const handleClearChat = () => {
-    setMessages(INITIAL_MESSAGES);
+    setMessages(createInitialMessages());
     setError('');
     setLiveStatus('Conversation cleared.');
   };
 
   return (
-    <section
-      className="panel chat-panel"
-      aria-labelledby={headingId}
-    >
+    <section className="panel chat-panel" aria-labelledby={headingId}>
       <div className="visually-hidden" aria-live="polite">
         {liveStatus}
       </div>
 
       <div className="panel-header">
         <div className="panel-heading-group">
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            className="panel-heading-icon"
-            aria-hidden="true"
-          >
-            <path
-              d="M21 11.5C21 16.19 16.97 20 12 20C10.56 20 9.2 19.68 8 19.12L3.5 20.5L4.82 16.58C3.68 15.18 3 13.42 3 11.5C3 6.81 7.03 3 12 3C16.97 3 21 6.81 21 11.5Z"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <h2 id={headingId} className="panel-title">
-            AI Co-Pilot
-          </h2>
-          <span
-            className={`context-pill ${backendConnected ? 'context-pill--synced' : ''}`}
-          >
-            <span className="context-pill__dot" aria-hidden="true" />
-            <span>Context Synced</span>
+          <span className="panel-icon-box" aria-hidden="true">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              className="panel-heading-icon"
+            >
+              <path
+                d="M21 11.5C21 16.19 16.97 20 12 20C10.56 20 9.2 19.68 8 19.12L3.5 20.5L4.82 16.58C3.68 15.18 3 13.42 3 11.5C3 6.81 7.03 3 12 3C16.97 3 21 6.81 21 11.5Z"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M8.5 10.5H15.5M8.5 13.5H13"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
           </span>
+
+          <div className="panel-title-stack">
+            <h2 id={headingId} className="panel-title">
+              Chat
+            </h2>
+            <p className="panel-subtitle">
+              Plan, ask, and think things through.
+            </p>
+          </div>
         </div>
 
         <div className="panel-header-actions">
@@ -217,10 +223,11 @@ function ChatPanel({ backendConnected = true, onTasksUpdated, onMemorySaved }) {
               onClick={handleClearChat}
               disabled={isThinking}
               aria-label="Reset conversation"
+              title="Reset conversation"
             >
               <svg
-                width="16"
-                height="16"
+                width="15"
+                height="15"
                 viewBox="0 0 24 24"
                 fill="none"
                 className="ui-icon"
@@ -247,10 +254,17 @@ function ChatPanel({ backendConnected = true, onTasksUpdated, onMemorySaved }) {
       </div>
 
       <div className="chat-log" role="log" aria-label="Conversation history">
+        <div className="chat-day-divider" aria-hidden="true">
+          <span className="chat-day-divider__line" />
+          <span className="chat-day-divider__label">TODAY</span>
+          <span className="chat-day-divider__line" />
+        </div>
+
         <ul className="chat-messages">
           {messages.map((msg) => {
             const memoryCount = msg.usedMemories?.length || 0;
             const isUser = msg.role === 'user';
+            const timeLabel = formatMessageTime(msg.createdAt);
 
             if (isUser) {
               return (
@@ -258,6 +272,10 @@ function ChatPanel({ backendConnected = true, onTasksUpdated, onMemorySaved }) {
                   key={msg.id}
                   className="chat-entry chat-entry--user"
                 >
+                  <div className="chat-entry__meta chat-entry__meta--user">
+                    <span className="chat-sender">You</span>
+                    <span className="chat-timestamp">{timeLabel}</span>
+                  </div>
                   <div className="chat-bubble chat-bubble--user">
                     <p className="chat-bubble__text">{msg.text}</p>
                   </div>
@@ -270,121 +288,124 @@ function ChatPanel({ backendConnected = true, onTasksUpdated, onMemorySaved }) {
                 key={msg.id}
                 className="chat-entry chat-entry--assistant"
               >
-                <div className="chat-editorial">
-                  <div className="chat-editorial__header">
-                    <AssistantMonogram />
-                    <span className="chat-sender">LifePilot</span>
-                    {(msg.tasksUpdated || msg.memorySaved) && (
-                      <div className="chat-inline-tags">
-                        {msg.tasksUpdated && (
-                          <span className="inline-tag">
+                <div className="chat-assistant-row">
+                  <AssistantAvatar />
+                  <div className="chat-assistant-content">
+                    <div className="chat-entry__meta">
+                      <span className="chat-sender">LifePilot</span>
+                      <span className="chat-timestamp">{timeLabel}</span>
+                      {(msg.tasksUpdated || msg.memorySaved) && (
+                        <div className="chat-inline-tags">
+                          {msg.tasksUpdated && (
+                            <span className="inline-tag">
+                              <svg
+                                width="12"
+                                height="12"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                aria-hidden="true"
+                              >
+                                <path
+                                  d="M5 13L9 17L19 7"
+                                  stroke="currentColor"
+                                  strokeWidth="1.6"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                />
+                              </svg>
+                              <span>Tasks synced</span>
+                            </span>
+                          )}
+                          {msg.memorySaved && (
+                            <span className="inline-tag inline-tag--memory">
+                              <svg
+                                width="12"
+                                height="12"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                aria-hidden="true"
+                              >
+                                <path
+                                  d="M6 4H18C18.55 4 19 4.45 19 5V20L12 16L5 20V5C5 4.45 5.45 4 6 4Z"
+                                  stroke="currentColor"
+                                  strokeWidth="1.6"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                />
+                              </svg>
+                              <span>Saved to Hindsight</span>
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="chat-bubble--assistant">
+                      <p className="chat-assistant-text">{msg.text}</p>
+
+                      {memoryCount > 0 && (
+                        <details className="memory-disclosure">
+                          <summary className="memory-disclosure__summary">
                             <svg
                               width="14"
                               height="14"
                               viewBox="0 0 24 24"
                               fill="none"
+                              className="ui-icon"
                               aria-hidden="true"
                             >
                               <path
-                                d="M5 13L9 17L19 7"
+                                d="M12 4L4 8L12 12L20 8L12 4Z"
+                                stroke="currentColor"
+                                strokeWidth="1.5"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                              <path
+                                d="M4 12L12 16L20 12"
                                 stroke="currentColor"
                                 strokeWidth="1.5"
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
                               />
                             </svg>
-                            <span>Tasks synced</span>
-                          </span>
-                        )}
-                        {msg.memorySaved && (
-                          <span className="inline-tag inline-tag--memory">
+                            <span>
+                              Recalled {memoryCount} Hindsight{' '}
+                              {memoryCount === 1 ? 'memory' : 'memories'}
+                            </span>
                             <svg
                               width="14"
                               height="14"
                               viewBox="0 0 24 24"
                               fill="none"
+                              className="memory-disclosure__chevron"
                               aria-hidden="true"
                             >
                               <path
-                                d="M6 4H18C18.55 4 19 4.45 19 5V20L12 16L5 20V5C5 4.45 5.45 4 6 4Z"
+                                d="M6 9L12 15L18 9"
                                 stroke="currentColor"
                                 strokeWidth="1.5"
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
                               />
                             </svg>
-                            <span>Saved to Hindsight</span>
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="chat-editorial__body">
-                    <p className="chat-editorial__text">{msg.text}</p>
-
-                    {memoryCount > 0 && (
-                      <details className="memory-disclosure">
-                        <summary className="memory-disclosure__summary">
-                          <svg
-                            width="16"
-                            height="16"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            className="ui-icon"
-                            aria-hidden="true"
-                          >
-                            <path
-                              d="M12 4L4 8L12 12L20 8L12 4Z"
-                              stroke="currentColor"
-                              strokeWidth="1.5"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            />
-                            <path
-                              d="M4 12L12 16L20 12"
-                              stroke="currentColor"
-                              strokeWidth="1.5"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            />
-                          </svg>
-                          <span>
-                            Recalled {memoryCount} Hindsight{' '}
-                            {memoryCount === 1 ? 'memory' : 'memories'}
-                          </span>
-                          <svg
-                            width="14"
-                            height="14"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            className="memory-disclosure__chevron"
-                            aria-hidden="true"
-                          >
-                            <path
-                              d="M6 9L12 15L18 9"
-                              stroke="currentColor"
-                              strokeWidth="1.5"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            />
-                          </svg>
-                        </summary>
-                        <ul className="memory-disclosure__list">
-                          {msg.usedMemories.map((mem, idx) => (
-                            <li
-                              key={mem.id || `${msg.id}-mem-${idx}`}
-                              className="memory-disclosure__item"
-                            >
-                              <span className="memory-disclosure__type">
-                                {mem.type || 'experience'}
-                              </span>
-                              <span>{mem.text}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </details>
-                    )}
+                          </summary>
+                          <ul className="memory-disclosure__list">
+                            {msg.usedMemories.map((mem, idx) => (
+                              <li
+                                key={mem.id || `${msg.id}-mem-${idx}`}
+                                className="memory-disclosure__item"
+                              >
+                                <span className="memory-disclosure__type">
+                                  {mem.type || 'experience'}
+                                </span>
+                                <span>{mem.text}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
+                    </div>
                   </div>
                 </div>
               </li>
@@ -393,19 +414,23 @@ function ChatPanel({ backendConnected = true, onTasksUpdated, onMemorySaved }) {
 
           {isThinking && (
             <li className="chat-entry chat-entry--assistant">
-              <div className="chat-editorial">
-                <div className="chat-editorial__header">
-                  <AssistantMonogram />
-                  <span className="chat-sender">LifePilot</span>
-                </div>
-                <div className="chat-editorial__body">
-                  <div className="chat-thinking" role="status">
-                    <span className="typing-dots" aria-hidden="true">
-                      <span />
-                      <span />
-                      <span />
-                    </span>
-                    <span className="visually-hidden">LifePilot is thinking</span>
+              <div className="chat-assistant-row">
+                <AssistantAvatar />
+                <div className="chat-assistant-content">
+                  <div className="chat-entry__meta">
+                    <span className="chat-sender">LifePilot</span>
+                  </div>
+                  <div className="chat-bubble--assistant">
+                    <div className="chat-thinking" role="status">
+                      <span className="typing-dots" aria-hidden="true">
+                        <span />
+                        <span />
+                        <span />
+                      </span>
+                      <span className="visually-hidden">
+                        LifePilot is thinking
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -416,21 +441,6 @@ function ChatPanel({ backendConnected = true, onTasksUpdated, onMemorySaved }) {
       </div>
 
       <div className="chat-dock">
-        {!isThinking && (
-          <div className="starter-prompts" aria-label="Quick prompts">
-            {QUICK_PROMPTS.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                className="starter-chip"
-                onClick={() => submitMessage(item.prompt)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        )}
-
         {error && (
           <div role="alert" className="alert-banner">
             {error}
@@ -445,9 +455,9 @@ function ChatPanel({ backendConnected = true, onTasksUpdated, onMemorySaved }) {
             ref={textareaRef}
             id={inputId}
             name="message"
-            rows={2}
+            rows={1}
             className="chat-textarea"
-            placeholder="Ask LifePilot to plan your day, add a task, or adjust priorities…"
+            placeholder="Message LifePilot..."
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -470,7 +480,7 @@ function ChatPanel({ backendConnected = true, onTasksUpdated, onMemorySaved }) {
               <path
                 d="M12 19V5M12 5L6 11M12 5L18 11"
                 stroke="currentColor"
-                strokeWidth="1.5"
+                strokeWidth="1.75"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />

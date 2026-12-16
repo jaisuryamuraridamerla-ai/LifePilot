@@ -25,6 +25,21 @@ async function fetchBackendHealth(signal) {
   };
 }
 
+function formatHeaderDate(date) {
+  const weekday = new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+  })
+    .format(date)
+    .toUpperCase();
+  const month = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+  })
+    .format(date)
+    .toUpperCase();
+  const day = date.getDate();
+  return `${weekday}, ${month} ${day}`;
+}
+
 function App() {
   const [health, setHealth] = useState({
     state: 'loading',
@@ -38,6 +53,7 @@ function App() {
   const [memoriesData, setMemoriesData] = useState(null);
   const [memoriesLoading, setMemoriesLoading] = useState(true);
   const [memoriesError, setMemoriesError] = useState('');
+  const [headerDateLabel] = useState(() => formatHeaderDate(new Date()));
 
   const loadTasks = useCallback(async (signal) => {
     setTasksLoading(true);
@@ -141,182 +157,117 @@ function App() {
     return () => controller.abort();
   }, []);
 
-  const activeTasks = tasks.filter((t) => t.status !== 'completed').length;
-  const memoriesCount = memoriesData?.configured
-    ? memoriesData.memories?.length || 0
-    : 0;
-
   return (
     <div className="app-shell">
-      <header className="topbar">
-        <div className="topbar-left">
-          <div className="brand-group">
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              className="brand-logo"
-              aria-hidden="true"
-            >
-              <rect
-                x="2.75"
-                y="2.75"
-                width="18.5"
-                height="18.5"
-                rx="5"
-                stroke="#111827"
-                strokeWidth="1.5"
-              />
-              <path
-                d="M12 6.25V8.5M12 15.5V17.75M6.25 12H8.5M15.5 12H17.75"
-                stroke="#111827"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-              <path
-                d="M14.75 9.25L12.7 12.7L9.25 14.75L11.3 11.3L14.75 9.25Z"
-                stroke="#4F46E5"
-                strokeWidth="1.5"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <h1 className="brand-wordmark">LifePilot</h1>
+      <div className="workspace-frame">
+        <header className="workspace-header">
+          <div className="workspace-header__intro">
+            <div className="eyebrow-row">
+              <span className="eyebrow-rule" aria-hidden="true" />
+              <span className="eyebrow-text">DAILY OVERVIEW</span>
+            </div>
+            <h1 className="workspace-title">Your workspace</h1>
+            <p className="workspace-subtitle">
+              Plan your day, track what&apos;s next, and pick up where you left
+              off.
+            </p>
           </div>
 
-          <div className="status-panel">
+          <div className="workspace-header__meta">
+            <div className="date-pill" aria-label="Today's date">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                className="ui-icon"
+                aria-hidden="true"
+              >
+                <rect
+                  x="3.5"
+                  y="4.5"
+                  width="17"
+                  height="16"
+                  rx="2.5"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                />
+                <path
+                  d="M8 2.75V6M16 2.75V6M3.5 9.5H20.5"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span>{headerDateLabel}</span>
+            </div>
+          </div>
+        </header>
+
+        <main className="bento-grid">
+          <div className="bento-left">
+            <ChatPanel
+              onTasksUpdated={handleTasksUpdatedFromChat}
+              onMemorySaved={() => loadMemories()}
+            />
+          </div>
+
+          <div className="bento-right">
+            <TaskManager
+              tasks={tasks}
+              setTasks={setTasks}
+              loading={tasksLoading}
+              loadError={tasksError}
+              onRetryLoad={() => loadTasks()}
+            />
+            <MemoryInspector
+              data={memoriesData}
+              loading={memoriesLoading}
+              error={memoriesError}
+              onRefresh={() => loadMemories()}
+            />
+          </div>
+        </main>
+
+        <footer className="workspace-footer">
+          <span className="footer-brand">LifePilot / Personal workspace</span>
+
+          <div className="footer-status" aria-live="polite">
             {health.state === 'loading' && (
-              <div className="status-badge status-badge--loading">
+              <span className="footer-status__pill">
                 <progress
                   aria-label="Checking backend connection"
                   className="loading-spinner"
                 />
-                <span>Connecting…</span>
-              </div>
+                <span>CONNECTING</span>
+              </span>
             )}
 
-            <div aria-live="polite">
-              {health.state === 'connected' && (
-                <div className="status-badge status-badge--connected">
-                  <span className="status-dot" aria-hidden="true" />
-                  <span>Backend Live</span>
-                </div>
-              )}
-
-              {health.state === 'error' && (
-                <div className="status-badge status-badge--error">
-                  <span className="status-dot" aria-hidden="true" />
-                  <span>Disconnected</span>
-                </div>
-              )}
-            </div>
+            {health.state === 'connected' && (
+              <span className="footer-status__pill footer-status__pill--connected">
+                <span className="status-dot" aria-hidden="true" />
+                <span>BACKEND LIVE</span>
+              </span>
+            )}
 
             {health.state === 'error' && (
-              <button
-                type="button"
-                className="retry-btn"
-                onClick={handleRetryHealth}
-              >
-                Retry
-              </button>
+              <span className="footer-status__group">
+                <span className="footer-status__pill footer-status__pill--error">
+                  <span className="status-dot" aria-hidden="true" />
+                  <span>DISCONNECTED</span>
+                </span>
+                <button
+                  type="button"
+                  className="retry-btn"
+                  onClick={handleRetryHealth}
+                >
+                  Retry
+                </button>
+              </span>
             )}
           </div>
-        </div>
-
-        <dl className="stats-strip" aria-label="Workspace overview">
-          <div className="stat-pill">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              className="ui-icon"
-              aria-hidden="true"
-            >
-              <rect
-                x="4"
-                y="4"
-                width="16"
-                height="16"
-                rx="3.5"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M8.5 12L10.75 14.25L15.5 9.5"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <dt className="stat-pill__label">Active Tasks</dt>
-            <dd className="stat-pill__value">{activeTasks}</dd>
-          </div>
-          <div className="stat-pill">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              className="ui-icon"
-              aria-hidden="true"
-            >
-              <path
-                d="M12 4L4 8L12 12L20 8L12 4Z"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M4 12L12 16L20 12"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M4 16L12 20L20 16"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <dt className="stat-pill__label">Memories</dt>
-            <dd className="stat-pill__value">{memoriesCount}</dd>
-          </div>
-        </dl>
-      </header>
-
-      <main className="bento-grid">
-        <div className="bento-left">
-          <ChatPanel
-            backendConnected={health.state === 'connected'}
-            onTasksUpdated={handleTasksUpdatedFromChat}
-            onMemorySaved={() => loadMemories()}
-          />
-        </div>
-
-        <div className="bento-right">
-          <TaskManager
-            tasks={tasks}
-            setTasks={setTasks}
-            loading={tasksLoading}
-            loadError={tasksError}
-            onRetryLoad={() => loadTasks()}
-          />
-          <MemoryInspector
-            data={memoriesData}
-            loading={memoriesLoading}
-            error={memoriesError}
-            onRefresh={() => loadMemories()}
-          />
-        </div>
-      </main>
+        </footer>
+      </div>
     </div>
   );
 }

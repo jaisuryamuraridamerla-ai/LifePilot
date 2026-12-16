@@ -1,26 +1,17 @@
 import { useId, useRef, useState } from 'react';
 import { createTask, deleteTask, updateTask } from '../api/tasks';
 
-const PRIORITIES = [
-  { value: 'low', label: 'Low' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'high', label: 'High' },
-];
-
-const FILTERS = [
-  { value: 'all', label: 'All' },
-  { value: 'pending', label: 'Pending' },
-  { value: 'completed', label: 'Completed' },
-];
-
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
   month: 'short',
   day: 'numeric',
 });
 
-function formatDueDate(dueDate) {
+function formatDueDate(dueDate, todayIso) {
   if (!dueDate) {
     return null;
+  }
+  if (dueDate === todayIso) {
+    return 'Today';
   }
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dueDate);
   if (!match) {
@@ -51,25 +42,18 @@ function TaskManager({
   const formHeadingId = useId();
   const titleId = useId();
   const titleErrorId = useId();
-  const dueDateId = useId();
-  const descriptionId = useId();
   const titleInputRef = useRef(null);
 
   const [actionError, setActionError] = useState('');
   const [liveStatus, setLiveStatus] = useState('');
-  const [filter, setFilter] = useState('all');
 
   const [title, setTitle] = useState('');
-  const [dueDate, setDueDate] = useState('');
-  const [priority, setPriority] = useState('medium');
-  const [description, setDescription] = useState('');
-  const [titleTouched, setTitleTouched] = useState(false);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [busyIds, setBusyIds] = useState(() => new Set());
 
   const titleMissing = title.trim().length === 0;
-  const showTitleError = (titleTouched || submitAttempted) && titleMissing;
+  const showTitleError = submitAttempted && titleMissing;
 
   const setTaskBusy = (id, busy) => {
     setBusyIds((prev) => {
@@ -98,16 +82,12 @@ function TaskManager({
     try {
       const created = await createTask({
         title: trimmedTitle,
-        description: description.trim(),
-        due_date: dueDate || null,
-        priority,
+        description: '',
+        due_date: null,
+        priority: 'medium',
       });
       setTasks((prev) => [created, ...prev]);
       setTitle('');
-      setDueDate('');
-      setPriority('medium');
-      setDescription('');
-      setTitleTouched(false);
       setSubmitAttempted(false);
       setLiveStatus(`Added task "${created.title}".`);
     } catch (error) {
@@ -149,20 +129,7 @@ function TaskManager({
     }
   };
 
-  const pendingCount = tasks.filter((t) => t.status === 'pending').length;
-  const completedCount = tasks.length - pendingCount;
-  const filterCounts = {
-    all: tasks.length,
-    pending: pendingCount,
-    completed: completedCount,
-  };
-  const filteredTasks = tasks.filter((t) => {
-    if (filter === 'all') {
-      return true;
-    }
-    return t.status === filter;
-  });
-
+  const pendingCount = tasks.filter((t) => t.status !== 'completed').length;
   const todayIso = getTodayIsoDate();
 
   return (
@@ -173,192 +140,47 @@ function TaskManager({
 
       <div className="panel-header">
         <div className="panel-heading-group">
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            className="panel-heading-icon"
-            aria-hidden="true"
-          >
-            <rect
-              x="4"
-              y="4"
+          <span className="panel-icon-box" aria-hidden="true">
+            <svg
               width="16"
               height="16"
-              rx="3.5"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M8.5 12L10.75 14.25L15.5 9.5"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <h2 id={headingId} className="panel-title">
-            Task Manager
-          </h2>
+              viewBox="0 0 24 24"
+              fill="none"
+              className="panel-heading-icon"
+            >
+              <rect
+                x="4"
+                y="4"
+                width="16"
+                height="16"
+                rx="4"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M8.5 12L10.75 14.25L15.5 9.5"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+
+          <div className="panel-title-stack">
+            <h2 id={headingId} className="panel-title">
+              Tasks
+            </h2>
+            <p className="panel-subtitle">Keep track of what needs doing.</p>
+          </div>
         </div>
 
-        <div className="filter-group" role="group" aria-label="Filter tasks">
-          {FILTERS.map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              className={`filter-btn ${filter === item.value ? 'is-active' : ''}`}
-              aria-pressed={filter === item.value}
-              onClick={() => setFilter(item.value)}
-            >
-              <span>{item.label}</span>
-              <span className="filter-count">{filterCounts[item.value]}</span>
-            </button>
-          ))}
-        </div>
+        <span className="open-count-badge" aria-label={`${pendingCount} open tasks`}>
+          {pendingCount} OPEN
+        </span>
       </div>
-
-      <form
-        className="task-form"
-        aria-labelledby={formHeadingId}
-        onSubmit={handleCreateTask}
-        noValidate
-      >
-        <h3 id={formHeadingId} className="visually-hidden">
-          Add a new task
-        </h3>
-
-        <div className="task-form__primary">
-          <div className="field field--grow">
-            <label htmlFor={titleId} className="visually-hidden">
-              Task title
-            </label>
-            <input
-              ref={titleInputRef}
-              id={titleId}
-              name="title"
-              type="text"
-              className={`text-input ${showTitleError ? 'user-invalid-fallback' : ''}`}
-              placeholder="New task title…"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              onBlur={() => setTitleTouched(true)}
-              required
-              aria-invalid={showTitleError ? 'true' : 'false'}
-              aria-describedby={showTitleError ? titleErrorId : undefined}
-              enterKeyHint="done"
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="primary-btn task-add-btn"
-            disabled={isSubmitting}
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M12 5V19M5 12H19"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <span>{isSubmitting ? 'Adding…' : 'Add'}</span>
-          </button>
-        </div>
-
-        {showTitleError && (
-          <p id={titleErrorId} className="error-msg">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-            >
-              <circle
-                cx="12"
-                cy="12"
-                r="9"
-                stroke="currentColor"
-                strokeWidth="1.5"
-              />
-              <path
-                d="M12 8V12.5M12 16H12.01"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <span>Enter a task title before adding.</span>
-          </p>
-        )}
-
-        <div className="task-form__meta">
-          <fieldset className="priority-fieldset">
-            <legend className="visually-hidden">Priority</legend>
-            <div className="priority-options">
-              {PRIORITIES.map((option) => (
-                <label
-                  key={option.value}
-                  className={`priority-pill priority-pill--${option.value}`}
-                >
-                  <input
-                    type="radio"
-                    name="priority"
-                    value={option.value}
-                    checked={priority === option.value}
-                    onChange={(e) => setPriority(e.target.value)}
-                  />
-                  <span className="priority-dot" aria-hidden="true" />
-                  <span>{option.label}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-
-          <div className="field field--date">
-            <label htmlFor={dueDateId} className="visually-hidden">
-              Due date
-            </label>
-            <input
-              id={dueDateId}
-              name="due_date"
-              type="date"
-              className="text-input text-input--compact"
-              aria-label="Due date"
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-            />
-          </div>
-
-          <div className="field field--grow">
-            <label htmlFor={descriptionId} className="visually-hidden">
-              Notes
-            </label>
-            <input
-              id={descriptionId}
-              name="description"
-              type="text"
-              className="text-input text-input--compact"
-              placeholder="Notes (optional)"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </div>
-        </div>
-      </form>
 
       {actionError && (
         <div role="alert" className="alert-banner">
@@ -383,7 +205,7 @@ function TaskManager({
           </div>
         )}
 
-        {!loading && !loadError && filteredTasks.length === 0 && (
+        {!loading && !loadError && tasks.length === 0 && (
           <div className="empty-state">
             <svg
               width="18"
@@ -412,36 +234,37 @@ function TaskManager({
                 strokeLinejoin="round"
               />
             </svg>
-            <p className="empty-state__title">
-              {tasks.length === 0
-                ? 'No active tasks'
-                : `No ${filter} tasks`}
-            </p>
+            <p className="empty-state__title">No tasks yet</p>
             <p className="empty-state__desc">
-              {tasks.length === 0
-                ? 'Create a task above or ask LifePilot to build your plan.'
-                : 'Switch filters or add a new task above.'}
+              Add a task below or ask LifePilot to organize your day.
             </p>
           </div>
         )}
 
-        {!loading && !loadError && filteredTasks.length > 0 && (
+        {!loading && !loadError && tasks.length > 0 && (
           <ul className="task-list">
-            {filteredTasks.map((task) => {
+            {tasks.map((task) => {
               const isCompleted = task.status === 'completed';
               const isBusy = busyIds.has(task.id);
               const checkboxId = `task-toggle-${task.id}`;
-              const formattedDate = formatDueDate(task.due_date);
+              const formattedDate = formatDueDate(task.due_date, todayIso);
               const isOverdue =
                 !isCompleted &&
                 Boolean(task.due_date && task.due_date < todayIso);
+              const metaLabel = isCompleted
+                ? 'Done'
+                : formattedDate
+                  ? isOverdue
+                    ? `Overdue · ${formattedDate}`
+                    : formattedDate
+                  : null;
 
               return (
-                <li key={task.id}>
+                <li key={task.id} className="task-list-item">
                   <article
-                    className={`task-card ${isCompleted ? 'is-completed' : ''}`}
+                    className={`task-row ${isCompleted ? 'is-completed' : ''}`}
                   >
-                    <div className="task-card__main">
+                    <div className="task-row__main">
                       <label htmlFor={checkboxId} className="task-check-label">
                         <input
                           id={checkboxId}
@@ -457,25 +280,17 @@ function TaskManager({
                       {task.description && (
                         <p className="task-description">{task.description}</p>
                       )}
-
-                      <div className="task-meta">
-                        <span
-                          className={`priority-tag priority-tag--${task.priority}`}
-                        >
-                          {task.priority}
-                        </span>
-                        {formattedDate && (
-                          <span
-                            className={`due-tag ${isOverdue ? 'due-tag--overdue' : ''}`}
-                          >
-                            {isOverdue ? 'Overdue · ' : ''}
-                            {formattedDate}
-                          </span>
-                        )}
-                      </div>
                     </div>
 
-                    <div className="task-card__actions">
+                    <div className="task-row__meta">
+                      {metaLabel && (
+                        <span
+                          className={`task-due-label ${isOverdue ? 'task-due-label--overdue' : ''}`}
+                        >
+                          {metaLabel}
+                        </span>
+                      )}
+
                       <button
                         type="button"
                         className="delete-btn"
@@ -484,8 +299,8 @@ function TaskManager({
                         onClick={() => handleDeleteTask(task)}
                       >
                         <svg
-                          width="16"
-                          height="16"
+                          width="15"
+                          height="15"
                           viewBox="0 0 24 24"
                           fill="none"
                           className="ui-icon"
@@ -508,6 +323,99 @@ function TaskManager({
           </ul>
         )}
       </div>
+
+      <form
+        className="task-quick-form"
+        aria-labelledby={formHeadingId}
+        onSubmit={handleCreateTask}
+        noValidate
+      >
+        <h3 id={formHeadingId} className="visually-hidden">
+          Add a new task
+        </h3>
+
+        <div
+          className={`task-quick-bar ${showTitleError ? 'is-invalid' : ''}`}
+        >
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            className="task-quick-icon"
+            aria-hidden="true"
+          >
+            <path
+              d="M12 5V19M5 12H19"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+
+          <label htmlFor={titleId} className="visually-hidden">
+            Add a task
+          </label>
+          <input
+            ref={titleInputRef}
+            id={titleId}
+            name="title"
+            type="text"
+            className="task-quick-input"
+            placeholder="Add a task"
+            value={title}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              if (submitAttempted && e.target.value.trim()) {
+                setSubmitAttempted(false);
+              }
+            }}
+            required
+            aria-invalid={showTitleError ? 'true' : 'false'}
+            aria-describedby={showTitleError ? titleErrorId : undefined}
+            enterKeyHint="done"
+          />
+
+          {title.trim().length > 0 && (
+            <button
+              type="submit"
+              className="task-quick-submit"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? 'Adding…' : 'Add'}
+            </button>
+          )}
+        </div>
+
+        {showTitleError && (
+          <p id={titleErrorId} className="error-msg">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
+              <circle
+                cx="12"
+                cy="12"
+                r="9"
+                stroke="currentColor"
+                strokeWidth="1.5"
+              />
+              <path
+                d="M12 8V12.5M12 16H12.01"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span>Enter a task title before adding.</span>
+          </p>
+        )}
+      </form>
     </section>
   );
 }

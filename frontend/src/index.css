@@ -2,9 +2,9 @@
   color-scheme: light;
 
   /* Surface & Canvas Tokens */
-  --bg: #f8f9fa;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface-subtle: #f9fafb;
+  --surface-subtle: #f8f9fa;
   --surface-muted: #f3f4f6;
   --surface-hover: #f3f4f6;
 
@@ -16,9 +16,10 @@
 
   /* Border & Elevation Tokens */
   --border: #e5e7eb;
+  --border-subtle: #eef0f2;
   --border-strong: #d1d5db;
-  --shadow-card: 0 2px 10px rgba(17, 24, 39, 0.04);
-  --shadow-float: 0 4px 16px rgba(17, 24, 39, 0.06);
+  --shadow-card: 0 2px 8px rgba(17, 24, 39, 0.03);
+  --shadow-input: 0 1px 3px rgba(17, 24, 39, 0.03);
 
   /* Brand & Semantic Accents */
   --indigo: #4f46e5;
@@ -33,7 +34,8 @@
 
   --amber-bg: #fffbeb;
   --amber-border: #fde68a;
-  --amber-text: #b45309;
+  --amber-title: #b45309;
+  --amber-text: #92400e;
   --amber-stripe: #f59e0b;
 
   --err-bg: #fef2f2;
