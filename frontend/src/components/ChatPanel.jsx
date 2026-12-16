@@ -1,5 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { sendChatMessage } from '../api/chat';
+import {
+  clearChatHistory,
+  fetchChatHistory,
+  sendChatMessage,
+} from '../api/chat';
 
 const timeFormatter = new Intl.DateTimeFormat(undefined, {
   hour: '2-digit',
@@ -68,6 +72,21 @@ function ChatPanel({ onTasksUpdated, onMemorySaved }) {
   const [isThinking, setIsThinking] = useState(false);
   const [error, setError] = useState('');
   const [liveStatus, setLiveStatus] = useState('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchChatHistory(controller.signal)
+      .then((history) => {
+        if (history.length > 0) {
+          setMessages([...createInitialMessages(), ...history]);
+        }
+      })
+      .catch(() => {
+        // Keep initial greeting if history fetch aborts or fails
+      });
+
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const prefersReducedMotion =
@@ -167,10 +186,15 @@ function ChatPanel({ onTasksUpdated, onMemorySaved }) {
     }
   };
 
-  const handleClearChat = () => {
+  const handleClearChat = async () => {
     setMessages(createInitialMessages());
     setError('');
     setLiveStatus('Conversation cleared.');
+    try {
+      await clearChatHistory();
+    } catch {
+      // Ignore clear error so local UI still resets cleanly
+    }
   };
 
   return (

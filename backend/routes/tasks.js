@@ -18,12 +18,12 @@ function handleRouteError(res, err) {
 }
 
 router.get('/', (req, res) => {
-  res.json({ tasks: listTasks() });
+  res.json({ tasks: listTasks(req.userId) });
 });
 
 router.post('/', (req, res) => {
   try {
-    const task = createTask(req.body);
+    const task = createTask(req.body, req.userId);
     return res.status(201).json({ task });
   } catch (err) {
     return handleRouteError(res, err);
@@ -32,7 +32,7 @@ router.post('/', (req, res) => {
 
 router.patch('/:id', (req, res) => {
   try {
-    const task = updateTask(req.params.id, req.body);
+    const task = updateTask(req.params.id, req.body, req.userId);
     return res.json({ task });
   } catch (err) {
     return handleRouteError(res, err);
@@ -41,7 +41,7 @@ router.patch('/:id', (req, res) => {
 
 router.delete('/:id', (req, res) => {
   try {
-    const result = deleteTask(req.params.id);
+    const result = deleteTask(req.params.id, req.userId);
     return res.json(result);
   } catch (err) {
     return handleRouteError(res, err);

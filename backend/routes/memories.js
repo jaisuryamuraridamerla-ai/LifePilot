@@ -14,18 +14,8 @@ const DEFAULT_REFLECT_QUERY =
   'Summarize what LifePilot has learned about the user work habits, scheduling preferences, time estimation patterns, and planning lessons.';
 
 router.get('/', async (req, res) => {
-  const { bankId, configured } = getHindsightConfig();
-
-  if (!configured) {
-    return res.json({
-      configured: false,
-      bankId,
-      memories: [],
-      reflection: '',
-      message:
-        'HINDSIGHT_API_KEY is not configured in backend/.env. Add your Hindsight API key to enable long-term memory.',
-    });
-  }
+  const userId = req.userId;
+  const { bankId, configured: hindsightConfigured } = getHindsightConfig(userId);
 
   const query =
     typeof req.query.query === 'string' && req.query.query.trim()
@@ -37,9 +27,9 @@ router.get('/', async (req, res) => {
       : DEFAULT_REFLECT_QUERY;
 
   const [storedResult, recalledResult, reflectResult] = await Promise.all([
-    listStoredMemories(30),
-    recallMemories(query, { limit: 15 }),
-    reflectMemories(reflectQuery),
+    listStoredMemories(30, { userId }),
+    recallMemories(query, { limit: 15, userId }),
+    reflectMemories(reflectQuery, { userId }),
   ]);
 
   const memories =
@@ -55,6 +45,7 @@ router.get('/', async (req, res) => {
 
   return res.json({
     configured: true,
+    hindsightConfigured,
     bankId,
     memories,
     recalledMemories: recalledResult.memories,

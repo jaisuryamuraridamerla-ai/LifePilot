@@ -1,5 +1,6 @@
 const express = require('express');
 const Groq = require('groq-sdk');
+const db = require('../db');
 const {
   createTask,
   deleteTask,
@@ -237,6 +238,15 @@ function parseToolArguments(rawArguments) {
   }
 }
 
+function createScopedTaskStore(userId) {
+  return {
+    listTasks: () => listTasks(userId),
+    createTask: (payload) => createTask(payload, userId),
+    updateTask: (id, payload) => updateTask(id, payload, userId),
+    deleteTask: (id) => deleteTask(id, userId),
+  };
+}
+
 const defaultTaskStore = {
   listTasks,
   createTask,
@@ -426,16 +436,94 @@ async function createCompletionWithRecovery(
   }
 }
 
+function persistChatMessage({
+  userId,
+  role,
+  text,
+  tasksUpdated = false,
+  memorySaved = false,
+  usedMemories = [],
+}) {
+  if (!Number.isSafeInteger(userId) || userId <= 0) {
+    return;
+  }
+  db.prepare(
+    `INSERT INTO chat_messages (user_id, role, text, tasks_updated, memory_saved, used_memories_json)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  ).run(
+    userId,
+    role,
+    text,
+    tasksUpdated ? 1 : 0,
+    memorySaved ? 1 : 0,
+    JSON.stringify(Array.isArray(usedMemories) ? usedMemories : []),
+  );
+}
+
+function listUserChatMessages(userId) {
+  if (!Number.isSafeInteger(userId) || userId <= 0) {
+    return [];
+  }
+  const rows = db
+    .prepare(
+      `SELECT id, role, text, tasks_updated, memory_saved, used_memories_json, created_at
+       FROM chat_messages
+       WHERE user_id = ?
+       ORDER BY id ASC
+       LIMIT 100`,
+    )
+    .all(userId);
+
+  return rows.map((row) => {
+    let usedMemories = [];
+    try {
+      const parsed = JSON.parse(row.used_memories_json || '[]');
+      if (Array.isArray(parsed)) {
+        usedMemories = parsed;
+      }
+    } catch {
+      usedMemories = [];
+    }
+    return {
+      id: `db-${row.id}`,
+      role: row.role,
+      text: row.text,
+      tasksUpdated: Boolean(row.tasks_updated),
+      memorySaved: Boolean(row.memory_saved),
+      usedMemories,
+      createdAt: row.created_at,
+    };
+  });
+}
+
+function clearUserChatMessages(userId) {
+  if (!Number.isSafeInteger(userId) || userId <= 0) {
+    return;
+  }
+  db.prepare('DELETE FROM chat_messages WHERE user_id = ?').run(userId);
+}
+
 function createChatRouter(deps = {}) {
   const router = express.Router();
   const createGroqClient =
     deps.createGroqClient || ((apiKey) => new Groq({ apiKey }));
   const recall = deps.recallMemories || recallMemories;
   const retain = deps.retainMemory || retainMemory;
-  const taskStore = deps.taskStore || defaultTaskStore;
+  const injectedTaskStore = deps.taskStore || null;
+
+  router.get('/history', (req, res) => {
+    const messages = listUserChatMessages(req.userId);
+    res.json({ messages });
+  });
+
+  router.delete('/history', (req, res) => {
+    clearUserChatMessages(req.userId);
+    res.json({ cleared: true });
+  });
 
   router.post('/', async (req, res, next) => {
     try {
+      const userId = req.userId ?? null;
       const body = req.body && typeof req.body === 'object' ? req.body : {};
       const message = typeof body.message === 'string' ? body.message.trim() : '';
 
@@ -451,6 +539,10 @@ function createChatRouter(deps = {}) {
         });
       }
 
+      const taskStore =
+        injectedTaskStore ||
+        (userId ? createScopedTaskStore(userId) : defaultTaskStore);
+
       const primaryModel = (
         process.env.GROQ_MODEL || DEFAULT_PRIMARY_MODEL
       ).trim();
@@ -458,7 +550,7 @@ function createChatRouter(deps = {}) {
         process.env.GROQ_FALLBACK_MODEL || DEFAULT_FALLBACK_MODEL
       ).trim();
 
-      const recallResult = await recall(message);
+      const recallResult = await recall(message, { userId });
       const usedMemories = recallResult.memories || [];
 
       const groq = createGroqClient(apiKey);
@@ -551,9 +643,26 @@ function createChatRouter(deps = {}) {
       const retainableNote = extractRetainableNote(message);
       if (retainableNote) {
         const retainResult = await retain(retainableNote, {
+          userId,
           context: 'User planning preference, habit, or feedback',
         });
         memorySaved = Boolean(retainResult.saved);
+      }
+
+      if (userId) {
+        persistChatMessage({
+          userId,
+          role: 'user',
+          text: message,
+        });
+        persistChatMessage({
+          userId,
+          role: 'assistant',
+          text: reply,
+          tasksUpdated,
+          memorySaved,
+          usedMemories,
+        });
       }
 
       const payload = {

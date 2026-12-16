@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import './App.css';
-import { apiUrl } from './api/client';
+import { logout } from './api/auth';
+import {
+  apiUrl,
+  getStoredSession,
+  subscribeUnauthorized,
+} from './api/client';
 import { fetchMemories } from './api/memories';
 import { fetchTasks } from './api/tasks';
+import AuthPage from './components/AuthPage';
 import ChatPanel from './components/ChatPanel';
 import MemoryInspector from './components/MemoryInspector';
 import TaskManager from './components/TaskManager';
@@ -41,17 +47,23 @@ function formatHeaderDate(date) {
 }
 
 function App() {
+  const [session, setSession] = useState(() => getStoredSession());
+
   const [health, setHealth] = useState({
     state: 'loading',
     message: '',
   });
 
   const [tasks, setTasks] = useState([]);
-  const [tasksLoading, setTasksLoading] = useState(true);
+  const [tasksLoading, setTasksLoading] = useState(() =>
+    Boolean(getStoredSession()?.token),
+  );
   const [tasksError, setTasksError] = useState('');
 
   const [memoriesData, setMemoriesData] = useState(null);
-  const [memoriesLoading, setMemoriesLoading] = useState(true);
+  const [memoriesLoading, setMemoriesLoading] = useState(() =>
+    Boolean(getStoredSession()?.token),
+  );
   const [memoriesError, setMemoriesError] = useState('');
   const [headerDateLabel] = useState(() => formatHeaderDate(new Date()));
 
@@ -111,6 +123,35 @@ function App() {
     [loadTasks],
   );
 
+  const handleAuthenticated = useCallback((nextSession) => {
+    setTasks([]);
+    setTasksLoading(true);
+    setTasksError('');
+    setMemoriesData(null);
+    setMemoriesLoading(true);
+    setMemoriesError('');
+    setSession(nextSession);
+  }, []);
+
+  const handleSignOut = useCallback(() => {
+    logout();
+    setTasks([]);
+    setTasksError('');
+    setMemoriesData(null);
+    setMemoriesError('');
+    setSession(null);
+  }, []);
+
+  useEffect(() => {
+    return subscribeUnauthorized(() => {
+      setTasks([]);
+      setTasksError('');
+      setMemoriesData(null);
+      setMemoriesError('');
+      setSession(null);
+    });
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
     fetchBackendHealth(controller.signal)
@@ -123,6 +164,16 @@ function App() {
           });
         }
       });
+
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!session?.token) {
+      return undefined;
+    }
+
+    const controller = new AbortController();
 
     fetchTasks(controller.signal)
       .then((data) => {
@@ -155,11 +206,21 @@ function App() {
       });
 
     return () => controller.abort();
-  }, []);
+  }, [session?.token, session?.user?.id]);
+
+  if (!session?.token) {
+    return (
+      <AuthPage
+        health={health}
+        onRetryHealth={handleRetryHealth}
+        onAuthenticated={handleAuthenticated}
+      />
+    );
+  }
 
   return (
     <div className="app-shell">
-      <div className="workspace-frame">
+      <div className="workspace-frame" key={session.user?.id || 'user'}>
         <header className="workspace-header">
           <div className="workspace-header__intro">
             <div className="eyebrow-row">
@@ -201,6 +262,64 @@ function App() {
               </svg>
               <span>{headerDateLabel}</span>
             </div>
+
+            <div className="user-pill" title={session.user?.email || ''}>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                className="ui-icon"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="12"
+                  cy="8"
+                  r="3.5"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                />
+                <path
+                  d="M5 19.5C5.9 16.3 8.7 14.5 12 14.5C15.3 14.5 18.1 16.3 19 19.5"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span className="user-pill__name">
+                {session.user?.name || 'Workspace'}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              className="signout-btn"
+              onClick={handleSignOut}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                className="ui-icon"
+                aria-hidden="true"
+              >
+                <path
+                  d="M15 4H18.5C19.33 4 20 4.67 20 5.5V18.5C20 19.33 19.33 20 18.5 20H15"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M10 16L14 12L10 8M14 12H4"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span>Sign Out</span>
+            </button>
           </div>
         </header>
 
@@ -230,7 +349,9 @@ function App() {
         </main>
 
         <footer className="workspace-footer">
-          <span className="footer-brand">LifePilot / Personal workspace</span>
+          <span className="footer-brand">
+            LifePilot / {session.user?.name ? `${session.user.name}'s workspace` : 'Personal workspace'}
+          </span>
 
           <div className="footer-status" aria-live="polite">
             {health.state === 'loading' && (

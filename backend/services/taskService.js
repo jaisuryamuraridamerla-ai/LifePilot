@@ -19,6 +19,13 @@ class TaskNotFoundError extends Error {
   }
 }
 
+function assertUserId(userId) {
+  if (!Number.isSafeInteger(userId) || userId <= 0) {
+    throw new TaskValidationError('Authenticated userId is required.');
+  }
+  return userId;
+}
+
 function parseTaskId(rawId) {
   if (!/^\d+$/.test(String(rawId))) {
     return null;
@@ -85,49 +92,56 @@ function validateTaskPayload(body, { partial = false } = {}) {
 }
 
 const listTasksStmt = db.prepare(`
-  SELECT id, title, description, due_date, priority, status, created_at
+  SELECT id, user_id, title, description, due_date, priority, status, created_at
   FROM tasks
+  WHERE user_id = ?
   ORDER BY created_at DESC, id DESC
 `);
 
-const getTaskByIdStmt = db.prepare(`
-  SELECT id, title, description, due_date, priority, status, created_at
+const getTaskByIdForUserStmt = db.prepare(`
+  SELECT id, user_id, title, description, due_date, priority, status, created_at
   FROM tasks
-  WHERE id = ?
+  WHERE id = ? AND user_id = ?
 `);
 
 const insertTaskStmt = db.prepare(`
-  INSERT INTO tasks (title, description, due_date, priority, status)
-  VALUES (@title, @description, @due_date, @priority, @status)
+  INSERT INTO tasks (user_id, title, description, due_date, priority, status)
+  VALUES (@user_id, @title, @description, @due_date, @priority, @status)
 `);
 
-const deleteTaskStmt = db.prepare(`
+const deleteTaskForUserStmt = db.prepare(`
   DELETE FROM tasks
-  WHERE id = ?
+  WHERE id = ? AND user_id = ?
 `);
 
-function listTasks() {
-  return listTasksStmt.all();
+function listTasks(userId) {
+  const uid = assertUserId(userId);
+  return listTasksStmt.all(uid);
 }
 
-function createTask(payload) {
+function createTask(payload, userId) {
+  const uid = assertUserId(userId);
   const body = payload && typeof payload === 'object' ? payload : {};
   const { errors, fields } = validateTaskPayload(body, { partial: false });
   if (errors.length > 0) {
     throw new TaskValidationError(errors.join(' '));
   }
 
-  const info = insertTaskStmt.run(fields);
-  return getTaskByIdStmt.get(info.lastInsertRowid);
+  const info = insertTaskStmt.run({
+    ...fields,
+    user_id: uid,
+  });
+  return getTaskByIdForUserStmt.get(info.lastInsertRowid, uid);
 }
 
-function updateTask(rawId, payload) {
+function updateTask(rawId, payload, userId) {
+  const uid = assertUserId(userId);
   const id = parseTaskId(rawId);
   if (id === null) {
     throw new TaskValidationError('Invalid task id.');
   }
 
-  const existing = getTaskByIdStmt.get(id);
+  const existing = getTaskByIdForUserStmt.get(id, uid);
   if (!existing) {
     throw new TaskNotFoundError();
   }
@@ -144,21 +158,25 @@ function updateTask(rawId, payload) {
   }
 
   const assignments = keys.map((key) => `${key} = @${key}`).join(', ');
-  db.prepare(`UPDATE tasks SET ${assignments} WHERE id = @id`).run({
+  db.prepare(
+    `UPDATE tasks SET ${assignments} WHERE id = @id AND user_id = @user_id`,
+  ).run({
     ...fields,
     id,
+    user_id: uid,
   });
 
-  return getTaskByIdStmt.get(id);
+  return getTaskByIdForUserStmt.get(id, uid);
 }
 
-function deleteTask(rawId) {
+function deleteTask(rawId, userId) {
+  const uid = assertUserId(userId);
   const id = parseTaskId(rawId);
   if (id === null) {
     throw new TaskValidationError('Invalid task id.');
   }
 
-  const info = deleteTaskStmt.run(id);
+  const info = deleteTaskForUserStmt.run(id, uid);
   if (info.changes === 0) {
     throw new TaskNotFoundError();
   }
