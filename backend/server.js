@@ -30,6 +30,12 @@ function createApp() {
   app.use('/api/chat', requireAuth, chatRouter);
   app.use('/api/memories', requireAuth, memoriesRouter);
 
+  app.use((req, res) => {
+    res.status(404).json({
+      error: `Route not found: ${req.method} ${req.originalUrl}`,
+    });
+  });
+
   app.use((err, req, res, next) => {
     if (err && err.type === 'entity.parse.failed') {
       return res.status(400).json({ error: 'Invalid JSON request body.' });

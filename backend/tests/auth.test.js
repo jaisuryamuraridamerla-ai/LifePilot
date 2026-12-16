@@ -56,6 +56,9 @@ test('health stays public while protected routes reject missing/invalid bearer t
       body: JSON.stringify({ message: 'Hello' }),
     });
     assert.equal(noTokenChat.status, 401);
+
+    const unknownRoute = await api(srv.baseUrl, '/api/nonexistent');
+    assert.equal(unknownRoute.status, 404);
   } finally {
     await srv.close();
   }
