@@ -114,8 +114,8 @@ button:hover:not(:disabled) .ui-icon {
   padding: 7px 12px;
   border-radius: 9px;
   background-color: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.03);
+  border: 1px solid var(--border-card);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 500;
@@ -143,8 +143,8 @@ button:hover:not(:disabled) .ui-icon {
   padding: 7px 12px;
   border-radius: 9px;
   background-color: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.03);
+  border: 1px solid var(--border-card);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   font-family: var(--font-sans);
   font-size: 0.78rem;
   font-weight: 500;
@@ -158,8 +158,8 @@ button:hover:not(:disabled) .ui-icon {
 }
 
 .signout-btn:hover {
-  background-color: var(--surface-muted);
-  border-color: var(--border-strong);
+  background-color: var(--surface-subtle);
+  border-color: var(--border-card-hover);
   color: var(--text-primary);
 }
 
@@ -202,10 +202,15 @@ button:hover:not(:disabled) .ui-icon {
   display: flex;
   flex-direction: column;
   background-color: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-card);
   border-radius: 14px;
   box-shadow: var(--shadow-card);
   overflow: hidden;
+  transition: border-color 180ms ease;
+}
+
+.panel:hover {
+  border-color: var(--border-card-hover);
 }
 
 .panel-header {
@@ -215,8 +220,8 @@ button:hover:not(:disabled) .ui-icon {
   justify-content: space-between;
   gap: 12px;
   padding: 15px 18px;
-  border-block-end: 1px solid var(--border-subtle);
-  background-color: var(--surface);
+  border-block-end: 1px solid var(--border);
+  background-color: var(--surface-header);
 }
 
 .panel-heading-group {
@@ -233,8 +238,9 @@ button:hover:not(:disabled) .ui-icon {
   block-size: 34px;
   flex-shrink: 0;
   border-radius: 9px;
-  background-color: var(--surface-subtle);
+  background-color: var(--surface);
   border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .panel-title-stack {
@@ -447,6 +453,7 @@ button:hover:not(:disabled) .ui-icon {
   padding: 11px 16px;
   border-radius: 13px;
   background-color: var(--indigo-soft);
+  border: 1px solid var(--indigo-border);
   color: var(--text-primary);
 }
 
@@ -592,6 +599,7 @@ button:hover:not(:disabled) .ui-icon {
   background-color: var(--amber-bg);
   border: 1px solid var(--amber-border);
   border-inline-start: 3px solid var(--amber-stripe);
+  box-shadow: var(--shadow-memory);
   font-size: 0.78rem;
   line-height: 1.45;
   color: var(--text-primary);
@@ -652,11 +660,15 @@ button:hover:not(:disabled) .ui-icon {
   padding: 6px 8px 6px 16px;
   border-radius: 13px;
   background-color: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-card);
   box-shadow: var(--shadow-input);
   transition:
     border-color 150ms ease,
     box-shadow 150ms ease;
+}
+
+.chat-form:hover:not(:focus-within) {
+  border-color: var(--border-card-hover);
 }
 
 .chat-form:focus-within {
@@ -926,20 +938,23 @@ button:hover:not(:disabled) .ui-icon {
   min-block-size: 40px;
   padding: 4px 8px 4px 12px;
   border-radius: 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-card);
   background-color: var(--surface);
+  box-shadow: var(--shadow-input);
   transition:
     border-color 150ms ease,
     box-shadow 150ms ease;
 }
 
-.task-quick-bar:hover {
-  border-color: var(--border-strong);
+.task-quick-bar:hover:not(:focus-within) {
+  border-color: var(--border-card-hover);
 }
 
 .task-quick-bar:focus-within {
   border-color: var(--indigo);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+  box-shadow:
+    var(--shadow-input),
+    0 0 0 3px rgba(79, 70, 229, 0.1);
 }
 
 .task-quick-bar.is-invalid {
@@ -1058,6 +1073,7 @@ button:hover:not(:disabled) .ui-icon {
   background-color: var(--amber-bg);
   border: 1px solid var(--amber-border);
   border-inline-start: 3px solid var(--amber-stripe);
+  box-shadow: var(--shadow-memory);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1416,6 +1432,10 @@ progress.loading-spinner:indeterminate {
     animation: none;
   }
 
+  .panel,
+  .auth-card,
+  .chat-form,
+  .task-quick-bar,
   .task-title,
   .task-checkbox,
   .task-checkbox::before,
@@ -1436,7 +1456,7 @@ progress.loading-spinner:indeterminate {
   display: grid;
   place-items: center;
   padding: 24px 16px;
-  background-color: var(--surface-subtle);
+  background-color: var(--bg);
 }
 
 .auth-container {
@@ -1484,13 +1504,18 @@ progress.loading-spinner:indeterminate {
 
 .auth-card {
   background-color: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-card);
   border-radius: 14px;
-  box-shadow: 0 2px 10px rgba(17, 24, 39, 0.04);
+  box-shadow: var(--shadow-card);
   padding: 24px;
   display: flex;
   flex-direction: column;
   gap: 18px;
+  transition: border-color 180ms ease;
+}
+
+.auth-card:hover {
+  border-color: var(--border-card-hover);
 }
 
 .auth-mode-toggle {
@@ -1589,7 +1614,7 @@ progress.loading-spinner:indeterminate {
   min-block-size: 40px;
   padding: 8px 12px;
   border-radius: 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-card);
   background-color: var(--surface);
   color: var(--text-primary);
   font: inherit;
@@ -1600,7 +1625,7 @@ progress.loading-spinner:indeterminate {
 }
 
 .auth-input:hover:not(:disabled) {
-  border-color: var(--border-strong);
+  border-color: var(--border-card-hover);
 }
 
 .auth-input:focus {
@@ -1703,7 +1728,7 @@ progress.loading-spinner:indeterminate {
   justify-content: center;
   gap: 8px;
   border-radius: 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-card);
   background-color: var(--surface);
   color: var(--text-primary);
   font: inherit;
@@ -1717,7 +1742,7 @@ progress.loading-spinner:indeterminate {
 
 .auth-demo-btn:hover:not(:disabled) {
   background-color: var(--surface-subtle);
-  border-color: var(--border-strong);
+  border-color: var(--border-card-hover);
 }
 
 .auth-demo-btn:disabled {
